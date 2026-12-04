@@ -1,0 +1,2 @@
+docker exec -it postgres-db psql -U admin -d my_database
+\q - sair
