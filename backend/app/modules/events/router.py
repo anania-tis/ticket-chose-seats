@@ -10,7 +10,11 @@ router = APIRouter(
     tags=["Events"]
 )
 
-@router.post("/", response_model=EventResponse)
+@router.post(
+    "/",
+    response_model=EventResponse,
+    status_code=201
+)
 def create_event(
     event_data: EventCreate,
     db: Session = Depends(get_db)
@@ -71,6 +75,8 @@ def delete_event(
             "id": event.id,
             "name": event.name,
             "venue": event.venue,
-            "description": event.description
+            "description": event.description,
+            "starts_at": event.starts_at,
+            "image_url": event.image_url
         }
     }

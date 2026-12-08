@@ -14,7 +14,9 @@ def create_event(db: Session, event_data: EventCreate):
     new_event = Event(
         name=event_data.name,
         venue=event_data.venue,
-        description=event_data.description
+        description=event_data.description,
+        starts_at=event_data.starts_at,
+        image_url=event_data.image_url
     )
 
     db.add(new_event)
@@ -40,6 +42,8 @@ def update_event(db: Session, event_id: int, event_data: EventUpdate):
     event.name = event_data.name
     event.venue = event_data.venue
     event.description = event_data.description
+    event.starts_at = event_data.starts_at
+    event.image_url = event_data.image_url
 
     db.commit()
     db.refresh(event)
