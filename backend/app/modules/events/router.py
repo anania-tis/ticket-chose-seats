@@ -1,0 +1,76 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.database.connection import get_db
+from app.modules.events import controller
+from app.modules.events.schemas import EventCreate, EventResponse, EventUpdate
+
+router = APIRouter(
+    prefix="/events",
+    tags=["Events"]
+)
+
+@router.post("/", response_model=EventResponse)
+def create_event(
+    event_data: EventCreate,
+    db: Session = Depends(get_db)
+):
+    return controller.create_event(db, event_data)
+
+@router.get("/", response_model=list[EventResponse])
+def get_events(db: Session = Depends(get_db)):
+    return controller.get_events(db)
+
+@router.get("/{event_id}", response_model=EventResponse)
+def get_event_by_id(
+    event_id: int,
+    db: Session = Depends(get_db)
+):
+    event = controller.get_event_by_id(db, event_id)
+
+    if event is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Event not found"
+        )
+
+    return event
+
+@router.put("/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    event_data: EventUpdate,
+    db: Session = Depends(get_db)
+):
+    event = controller.update_event(db, event_id, event_data)
+
+    if event is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Event not found"
+        )
+
+    return event
+
+@router.delete("/{event_id}")
+def delete_event(
+    event_id: int,
+    db: Session = Depends(get_db)
+):
+    event = controller.delete_event(db, event_id)
+
+    if event is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Event not found"
+        )
+
+    return {
+        "message": "Event deleted successfully",
+        "event": {
+            "id": event.id,
+            "name": event.name,
+            "venue": event.venue,
+            "description": event.description
+        }
+    }
