@@ -1,0 +1,26 @@
+from datetime import timezone
+
+from pydantic import AwareDatetime, BaseModel, field_validator
+
+class EventBase(BaseModel):
+    name: str
+    venue: str
+    description: str | None = None
+    starts_at: AwareDatetime
+    image_url: str | None = None
+
+    @field_validator("starts_at")
+    @classmethod
+    def normalize_starts_at(cls, value: AwareDatetime) -> AwareDatetime:
+        return value.astimezone(timezone.utc)
+
+class EventCreate(EventBase):
+    pass
+
+class EventResponse(EventBase):
+    id: int
+
+    model_config = {"from_attributes": True}
+
+class EventUpdate(EventBase):
+    pass
