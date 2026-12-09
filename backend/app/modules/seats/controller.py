@@ -40,3 +40,22 @@ def get_seats_by_sector(db: Session, sector_id: int):
             for row, row_seats in rows.items()
         ]
     }
+
+def block_seat(db: Session, seat_id: int):
+    seat = db.get(Seat, seat_id)
+
+    if seat is None:
+        return None
+
+    if seat.status == "SOLD":
+        return False
+
+    seat.status = "BLOCKED"
+
+    try:
+        db.commit()
+        db.refresh(seat)
+        return seat
+    except Exception:
+        db.rollback()
+        raise
