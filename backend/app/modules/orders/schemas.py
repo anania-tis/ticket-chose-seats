@@ -1,6 +1,8 @@
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from uuid import UUID
+from app.modules.tickets.schemas import TicketResponse
+
 
 class OrderCreate(BaseModel):
     event_id: int = Field(gt=0)
@@ -40,3 +42,11 @@ class OrderResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+class OrderConfirmationResponse(BaseModel):
+    order: OrderResponse
+    tickets: list[TicketResponse]
+
+class OrderLookupResponse(BaseModel):
+    order: OrderResponse
+    tickets: list[TicketResponse]

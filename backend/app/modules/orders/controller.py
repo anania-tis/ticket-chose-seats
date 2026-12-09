@@ -108,8 +108,39 @@ def create_order(db: Session, order_data):
         db.commit()
         db.refresh(order)
 
-        return order
+        tickets = db.scalars(
+            select(Ticket)
+            .where(Ticket.order_id == order.id)
+            .order_by(Ticket.created_at)
+        ).all()
+
+        return {
+            "order": order,
+            "tickets": tickets
+        }
 
     except Exception:
         db.rollback()
         raise
+
+def get_order_by_code(db: Session, order_code: str, buyer_email: str):
+    statement = select(Order).where(
+        Order.code == order_code,
+        Order.buyer_email == buyer_email
+    )
+
+    order = db.scalar(statement)
+
+    if order is None:
+        return None
+
+    tickets = db.scalars(
+        select(Ticket)
+        .where(Ticket.order_id == order.id)
+        .order_by(Ticket.created_at)
+    ).all()
+
+    return {
+        "order": order,
+        "tickets": tickets
+    }
