@@ -5,6 +5,9 @@ from app.database.connection import get_db
 from app.modules.events import controller
 from app.modules.events.schemas import EventCreate, EventResponse, EventUpdate
 
+from app.core.dependencies import get_current_admin
+from app.modules.admins.models import Admin
+
 router = APIRouter(
     prefix="/events",
     tags=["Events"]
@@ -17,7 +20,8 @@ router = APIRouter(
 )
 def create_event(
     event_data: EventCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin)
 ):
     return controller.create_event(db, event_data)
 
@@ -44,7 +48,8 @@ def get_event_by_id(
 def update_event(
     event_id: int,
     event_data: EventUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin)
 ):
     event = controller.update_event(db, event_id, event_data)
 
@@ -59,7 +64,8 @@ def update_event(
 @router.delete("/{event_id}")
 def delete_event(
     event_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin)
 ):
     event = controller.delete_event(db, event_id)
 
