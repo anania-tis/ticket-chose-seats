@@ -1,5 +1,11 @@
 
-from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -13,6 +19,10 @@ class Sector(Base):
             "event_id",
             "name",
             name="uq_sector_event_name"
+        ),
+        CheckConstraint(
+            "price_cents >= 0",
+            name="ck_sector_price_non_negative"
         ),
     )
 

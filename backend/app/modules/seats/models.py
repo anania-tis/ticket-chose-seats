@@ -1,5 +1,12 @@
 
-from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -14,6 +21,18 @@ class Seat(Base):
             "row",
             "number",
             name="uq_seat_sector_row_number"
+        ),
+        CheckConstraint(
+            "number > 0",
+            name="ck_seat_number_positive"
+        ),
+        CheckConstraint(
+            "length(trim(row)) > 0",
+            name="ck_seat_row_not_empty"
+        ),
+        CheckConstraint(
+            "status IN ('FREE', 'SOLD', 'BLOCKED')",
+            name="ck_seat_status_valid"
         ),
     )
 
@@ -41,5 +60,6 @@ class Seat(Base):
     status: Mapped[str] = mapped_column(
         String(20),
         default="FREE",
+        server_default=text("'FREE'"),
         nullable=False
     )
