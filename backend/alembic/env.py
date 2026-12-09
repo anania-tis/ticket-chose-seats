@@ -4,6 +4,8 @@ from alembic import context
 
 from app.database.base import Base
 from app.modules.events import models
+from app.modules.sectors import models as sector_models
+from app.modules.seats import models as seat_models
 from app.config.env import settings
 from sqlalchemy import create_engine, pool
 
