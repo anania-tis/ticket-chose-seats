@@ -1,8 +1,8 @@
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from uuid import UUID
-from app.modules.tickets.schemas import TicketResponse
 
+from app.modules.tickets.schemas import TicketDetailResponse
 
 class OrderCreate(BaseModel):
     event_id: int = Field(gt=0)
@@ -45,8 +45,8 @@ class OrderResponse(BaseModel):
 
 class OrderConfirmationResponse(BaseModel):
     order: OrderResponse
-    tickets: list[TicketResponse]
+    tickets: list[TicketDetailResponse]
 
 class OrderLookupResponse(BaseModel):
     order: OrderResponse
-    tickets: list[TicketResponse]
+    tickets: list[TicketDetailResponse]

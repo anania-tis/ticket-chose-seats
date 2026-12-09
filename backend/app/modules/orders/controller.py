@@ -1,6 +1,11 @@
 
 import uuid
+import base64
+
 from datetime import datetime, timezone
+from io import BytesIO
+
+import qrcode
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +36,49 @@ class OrderLimitExceededError(OrderError):
 
 class SeatsUnavailableError(OrderError):
     pass
+
+
+def generate_ticket_qr(ticket_code: str) -> str:
+    qr = qrcode.make(ticket_code)
+
+    buffer = BytesIO()
+    qr.save(buffer, format="PNG")
+
+    encoded = base64.b64encode(buffer.getvalue()).decode("utf-8")
+
+    return f"data:image/png;base64,{encoded}"
+
+
+def get_ticket_details(db: Session, order_id: uuid.UUID):
+    statement = (
+        select(Ticket, Order, Event, Seat, Sector)
+        .join(Order, Ticket.order_id == Order.id)
+        .join(Event, Order.event_id == Event.id)
+        .join(Seat, Ticket.seat_id == Seat.id)
+        .join(Sector, Seat.sector_id == Sector.id)
+        .where(Ticket.order_id == order_id)
+        .order_by(Ticket.created_at)
+    )
+
+    rows = db.execute(statement).all()
+
+    return [
+        {
+            "id": ticket.id,
+            "code": ticket.code,
+            "qr_code": generate_ticket_qr(ticket.code),
+            "event_name": event.name,
+            "event_date": event.starts_at,
+            "venue": event.venue,
+            "sector": sector.name,
+            "row": seat.row,
+            "seat_number": seat.number,
+            "price_cents": ticket.price_cents,
+            "buyer_name": order.buyer_name,
+            "created_at": ticket.created_at,
+        }
+        for ticket, order, event, seat, sector in rows
+    ]
 
 
 def create_order(db: Session, order_data):
@@ -108,11 +156,7 @@ def create_order(db: Session, order_data):
         db.commit()
         db.refresh(order)
 
-        tickets = db.scalars(
-            select(Ticket)
-            .where(Ticket.order_id == order.id)
-            .order_by(Ticket.created_at)
-        ).all()
+        tickets = get_ticket_details(db, order.id)
 
         return {
             "order": order,
@@ -122,6 +166,7 @@ def create_order(db: Session, order_data):
     except Exception:
         db.rollback()
         raise
+
 
 def get_order_by_code(db: Session, order_code: str, buyer_email: str):
     statement = select(Order).where(
@@ -134,11 +179,7 @@ def get_order_by_code(db: Session, order_code: str, buyer_email: str):
     if order is None:
         return None
 
-    tickets = db.scalars(
-        select(Ticket)
-        .where(Ticket.order_id == order.id)
-        .order_by(Ticket.created_at)
-    ).all()
+    tickets = get_ticket_details(db, order.id)
 
     return {
         "order": order,
