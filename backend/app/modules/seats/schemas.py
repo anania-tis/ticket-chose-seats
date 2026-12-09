@@ -1,7 +1,9 @@
+
 from pydantic import BaseModel
 
 
 class SeatResponse(BaseModel):
+    id: int
     number: int
     status: str
 

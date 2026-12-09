@@ -1,4 +1,6 @@
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.modules.events.router import router as events_router
 from app.modules.admins.router import router as admins_router
@@ -7,6 +9,17 @@ from app.modules.seats.router import router as seats_router
 from app.modules.orders.router import router as orders_router
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5500",
+        "http://127.0.0.1:5500",
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(events_router)
 app.include_router(admins_router)

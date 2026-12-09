@@ -26,6 +26,7 @@ def get_seats_by_sector(db: Session, sector_id: int):
             rows[seat.row] = []
 
         rows[seat.row].append({
+            "id": seat.id,
             "number": seat.number,
             "status": seat.status
         })
