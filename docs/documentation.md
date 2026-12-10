@@ -668,6 +668,7 @@ Cada fase termina com algo que funciona e pode ser demonstrado. Não avançar pa
 | Preço enviado pelo cliente é ignorado | `totalCents` calculado pelo servidor |
 | **Concorrência:** 10 pedidos em paralelo (`Promise.all`) para o mesmo assento | exactamente **1** devolve 201, os outros 409; existe 1 só bilhete para o assento |
 
+
 ### Frontend
 - `Seat` com estado `SOLD` está `disabled`.
 - Clicar num assento livre adiciona-o ao resumo; clicar de novo remove-o.
