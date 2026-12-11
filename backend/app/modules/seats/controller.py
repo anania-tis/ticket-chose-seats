@@ -5,19 +5,26 @@ from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
 
 
+
 def get_seats_by_sector(db: Session, sector_id: int):
+
     sector = db.get(Sector, sector_id)
 
     if sector is None:
         return None
 
     statement = (
-        select(Seat)
+        select(
+            Seat.id,
+            Seat.row,
+            Seat.number,
+            Seat.status
+        )
         .where(Seat.sector_id == sector_id)
         .order_by(Seat.row, Seat.number)
     )
 
-    seats = db.scalars(statement).all()
+    seats = db.execute(statement).all()
 
     rows = {}
 
@@ -31,6 +38,8 @@ def get_seats_by_sector(db: Session, sector_id: int):
             "status": seat.status
         })
 
+
+
     return {
         "sector_id": sector_id,
         "rows": [
@@ -41,6 +50,7 @@ def get_seats_by_sector(db: Session, sector_id: int):
             for row, row_seats in rows.items()
         ]
     }
+
 
 def block_seat(db: Session, seat_id: int):
     try:
@@ -99,4 +109,3 @@ def unblock_seat(db: Session, seat_id: int):
     except Exception:
         db.rollback()
         raise
-    
