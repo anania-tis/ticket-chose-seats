@@ -196,6 +196,7 @@ async function refreshSeatMap() {
     }
 }
 
+
 function renderSeatMap() {
     seatingMap.innerHTML = "";
 
@@ -232,13 +233,42 @@ function renderSeatMap() {
             row.seats.forEach(seat => {
                 const button = document.createElement("button");
                 const isSelected = selectedSeats.has(seat.id);
+                const isAvailable = seat.status === "FREE";
+
+                let statusLabel = "indisponível";
+
+                if (isSelected) {
+                    statusLabel = "seleccionado";
+                } else if (seat.status === "FREE") {
+                    statusLabel = "livre";
+                } else if (seat.status === "SOLD") {
+                    statusLabel = "vendido";
+                } else if (seat.status === "BLOCKED") {
+                    statusLabel = "bloqueado";
+                }
 
                 button.type = "button";
-                button.className = `seat-button ${getSeatClass(seat.status, isSelected)}`;
-                button.textContent = seat.number;
-                button.title = `Fila ${row.row}, assento ${seat.number}: ${seat.status}`;
+                button.className =
+                    `seat-button ${getSeatClass(seat.status, isSelected)}`;
 
-                const isAvailable = seat.status === "FREE";
+                
+                
+                
+
+                button.textContent = seat.number;
+
+                button.setAttribute(
+                    "aria-label",
+                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`
+                );
+
+                button.setAttribute("aria-pressed", String(isSelected));
+
+                button.title = `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`;
+
+                
+
+                
 
                 button.disabled = !isAvailable && !isSelected;
 
@@ -247,6 +277,7 @@ function renderSeatMap() {
                         toggleSeat(seat, row.row, sector);
                     });
                 }
+
 
                 rowElement.appendChild(button);
             });
@@ -257,6 +288,7 @@ function renderSeatMap() {
         seatingMap.appendChild(sectorElement);
     });
 }
+
 
 function getSeatClass(status, isSelected) {
     if (isSelected) return "selected";

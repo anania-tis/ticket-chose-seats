@@ -87,9 +87,8 @@ select {
 }
 
 .free {
-    background: #16a34a;
+    background: #15803d;
 }
-
 .selected {
     background: #2563eb;
 }
@@ -143,7 +142,7 @@ select {
 }
 
 .seat-button.free {
-    background: #16a34a;
+    background: #15803d;
 }
 
 .seat-button.selected {
@@ -283,4 +282,45 @@ select {
         padding: 18px 10px;
         font-size: 13px;
     }
+}
+
+.seat-button {
+    position: relative;
+}
+
+.seat-indicator {
+    position: absolute;
+    top: -7px;
+    right: -6px;
+    width: 17px;
+    height: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1;
+    z-index: 1;
+}
+
+.seat-button[data-status="free"] .seat-indicator {
+    color: #15803d;
+}
+
+.seat-button[data-status="selected"] .seat-indicator {
+    color: #2563eb;
+}
+
+.seat-button[data-status="sold"] .seat-indicator {
+    color: #dc2626;
+}
+
+.seat-button[data-status="blocked"] .seat-indicator {
+    font-size: 10px;
+}
+
+.seat-button {
+    position: relative;
 }
