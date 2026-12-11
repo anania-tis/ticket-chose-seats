@@ -226,10 +226,13 @@ async function loadSectors(eventId) {
 async function loadEventStatistics(eventId) {
     eventStatistics.replaceChildren();
     statisticsMessage.textContent = "";
+    statisticsMessage.removeAttribute("data-type");
 
     if (!eventId) {
-        eventStatistics.textContent =
+        statisticsMessage.textContent =
             "Selecciona um evento para consultar as estatísticas.";
+
+        statisticsMessage.dataset.type = "info";
         return;
     }
 
@@ -265,6 +268,7 @@ async function loadEventStatistics(eventId) {
 
         statisticsMessage.textContent =
             "Estatísticas carregadas com sucesso.";
+
         statisticsMessage.dataset.type = "success";
 
     } catch (error) {
@@ -272,7 +276,6 @@ async function loadEventStatistics(eventId) {
         statisticsMessage.dataset.type = "error";
     }
 }
-
 
 async function loadSectorSeats(sectorId, sectorName) {
     adminSeats.replaceChildren();

@@ -1,21 +1,20 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt">
+
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administração | Ticket Booking</title>
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="css/admin.css" />
 </head>
+
 <body>
     <header>
         <h1>Painel de Administração</h1>
         <nav>
             <a href="index.html">Área pública</a>
-            <button id="logout-button" type="button" hidden>
-                Terminar sessão
-            </button>
+            <button id="logout-button" type="button" hidden>Terminar sessão</button>
         </nav>
     </header>
 
@@ -26,10 +25,10 @@
 
             <form id="login-form">
                 <label for="admin-email">Email</label>
-                <input type="email" id="admin-email" required>
+                <input type="email" id="admin-email" required />
 
                 <label for="admin-password">Palavra-passe</label>
-                <input type="password" id="admin-password" required>
+                <input type="password" id="admin-password" required />
 
                 <button type="submit">Entrar</button>
             </form>
@@ -37,32 +36,29 @@
 
         <!-- Painel administrativo -->
         <section id="dashboard-section" hidden>
-
             <!-- RF-03: Gestão de eventos -->
             <section id="event-management">
                 <h2>Gestão de eventos</h2>
 
                 <form id="event-form">
-                    <input type="hidden" id="event-id">
+                    <input type="hidden" id="event-id" />
 
                     <label for="event-name">Nome do evento</label>
-                    <input type="text" id="event-name" required>
+                    <input type="text" id="event-name" required />
 
                     <label for="event-venue">Local</label>
-                    <input type="text" id="event-venue" required>
+                    <input type="text" id="event-venue" required />
 
                     <label for="event-description">Descrição</label>
                     <textarea id="event-description"></textarea>
 
                     <label for="event-date">Data e hora</label>
-                    <input type="datetime-local" id="event-date" required>
+                    <input type="datetime-local" id="event-date" required />
 
                     <label for="event-image">URL da imagem</label>
-                    <input type="url" id="event-image">
+                    <input type="url" id="event-image" />
 
-                    <button type="submit" id="save-event-button">
-                        Criar evento
-                    </button>
+                    <button type="submit" id="save-event-button">Criar evento</button>
 
                     <button type="button" id="cancel-edit-button" hidden>
                         Cancelar edição
@@ -78,58 +74,23 @@
                 <h2>Gestão de sectores e assentos</h2>
 
                 <form id="sector-form">
-                    <label for="sector-event">
-                        Evento
-                    </label>
+                    <label for="sector-event"> Evento </label>
                     <select id="sector-event" required>
                         <option value="">Seleccionar evento</option>
                     </select>
 
-                    <label for="sector-name">
-                        Nome do sector
-                    </label>
-                    <input
-                        type="text"
-                        id="sector-name"
-                        maxlength="100"
-                        placeholder="Ex.: Bancada VIP"
-                        required
-                    >
+                    <label for="sector-name"> Nome do sector </label>
+                    <input type="text" id="sector-name" maxlength="100" placeholder="Ex.: Bancada VIP" required />
 
-                    <label for="sector-price">
-                        Preço por assento (Kz)
-                    </label>
-                    <input
-                        type="number"
-                        id="sector-price"
-                        min="0"
-                        step="0.01"
-                        placeholder="Ex.: 15000"
-                        required
-                    >
+                    <label for="sector-price"> Preço por assento (Kz) </label>
+                    <input type="number" id="sector-price" min="0" step="0.01" placeholder="Ex.: 15000" required />
 
-                    <label for="sector-rows">
-                        Filas
-                    </label>
-                    <input
-                        type="text"
-                        id="sector-rows"
-                        placeholder='"A","B","C"'
-                        required
-                    >
+                    <label for="sector-rows"> Filas </label>
+                    <input type="text" id="sector-rows" placeholder='"A","B","C"' required />
                     <small>Introduza as filas separadas por vírgulas e entre aspas.</small>
 
-                    <label for="seats-per-row">
-                        Assentos por fila
-                    </label>
-                    <input
-                        type="number"
-                        id="seats-per-row"
-                        min="1"
-                        step="1"
-                        placeholder="Ex.: 20"
-                        required
-                    >
+                    <label for="seats-per-row"> Assentos por fila </label>
+                    <input type="number" id="seats-per-row" min="1" step="1" placeholder="Ex.: 20" required />
 
                     <button type="submit" id="create-sector-button">
                         Criar sector e gerar assentos
@@ -152,13 +113,11 @@
                 <div id="admin-seats"></div>
             </section>
 
-            <!-- RF-21: Estat?sticas por evento -->
+            <!-- RF-21: Estatísticas por evento -->
             <section id="statistics-management">
-                <h2>Estat?sticas dos eventos</h2>
+                <h2>Estatísticas dos eventos</h2>
 
-                <label for="statistics-event">
-                    Seleccionar evento
-                </label>
+                <label for="statistics-event">Seleccionar evento</label>
 
                 <select id="statistics-event">
                     <option value="">Seleccionar evento</option>
@@ -166,9 +125,7 @@
 
                 <div id="statistics-message" role="status"></div>
 
-                <div id="event-statistics">
-                    <p>Selecciona um evento para consultar as estat?sticas.</p>
-                </div>
+                <div id="event-statistics"></div>
             </section>
 
             <!-- Mensagens gerais -->
@@ -178,4 +135,5 @@
 
     <script src="js/admin.js"></script>
 </body>
+
 </html>
