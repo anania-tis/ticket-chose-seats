@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt">
 <head>
@@ -19,62 +20,140 @@
     </header>
 
     <main>
+        <!-- Autenticação -->
         <section id="login-section">
             <h2>Autenticação</h2>
 
             <form id="login-form">
                 <label for="admin-email">Email</label>
-                <input
-                    type="email"
-                    id="admin-email"
-                    required
-                >
+                <input type="email" id="admin-email" required>
 
                 <label for="admin-password">Palavra-passe</label>
-                <input
-                    type="password"
-                    id="admin-password"
-                    required
-                >
+                <input type="password" id="admin-password" required>
 
                 <button type="submit">Entrar</button>
             </form>
         </section>
 
+        <!-- Painel administrativo -->
         <section id="dashboard-section" hidden>
-            <h2>Gestão de eventos</h2>
 
-            <form id="event-form">
-                <input type="hidden" id="event-id">
+            <!-- RF-03: Gestão de eventos -->
+            <section id="event-management">
+                <h2>Gestão de eventos</h2>
 
-                <label for="event-name">Nome do evento</label>
-                <input type="text" id="event-name" required>
+                <form id="event-form">
+                    <input type="hidden" id="event-id">
 
-                <label for="event-venue">Local</label>
-                <input type="text" id="event-venue" required>
+                    <label for="event-name">Nome do evento</label>
+                    <input type="text" id="event-name" required>
 
-                <label for="event-description">Descrição</label>
-                <textarea id="event-description"></textarea>
+                    <label for="event-venue">Local</label>
+                    <input type="text" id="event-venue" required>
 
-                <label for="event-date">Data e hora</label>
-                <input type="datetime-local" id="event-date" required>
+                    <label for="event-description">Descrição</label>
+                    <textarea id="event-description"></textarea>
 
-                <label for="event-image">URL da imagem</label>
-                <input type="url" id="event-image">
+                    <label for="event-date">Data e hora</label>
+                    <input type="datetime-local" id="event-date" required>
 
-                <button type="submit" id="save-event-button">
-                    Criar evento
-                </button>
+                    <label for="event-image">URL da imagem</label>
+                    <input type="url" id="event-image">
 
-                <button type="button" id="cancel-edit-button" hidden>
-                    Cancelar edição
-                </button>
-            </form>
+                    <button type="submit" id="save-event-button">
+                        Criar evento
+                    </button>
 
+                    <button type="button" id="cancel-edit-button" hidden>
+                        Cancelar edição
+                    </button>
+                </form>
+
+                <h3>Eventos registados</h3>
+                <div id="admin-events"></div>
+            </section>
+
+            <!-- RF-04: Gestão de sectores e assentos -->
+            <section id="sector-management">
+                <h2>Gestão de sectores e assentos</h2>
+
+                <form id="sector-form">
+                    <label for="sector-event">
+                        Evento
+                    </label>
+                    <select id="sector-event" required>
+                        <option value="">Seleccionar evento</option>
+                    </select>
+
+                    <label for="sector-name">
+                        Nome do sector
+                    </label>
+                    <input
+                        type="text"
+                        id="sector-name"
+                        maxlength="100"
+                        placeholder="Ex.: Bancada VIP"
+                        required
+                    >
+
+                    <label for="sector-price">
+                        Preço por assento (Kz)
+                    </label>
+                    <input
+                        type="number"
+                        id="sector-price"
+                        min="0"
+                        step="0.01"
+                        placeholder="Ex.: 15000"
+                        required
+                    >
+
+                    <label for="sector-rows">
+                        Filas
+                    </label>
+                    <input
+                        type="text"
+                        id="sector-rows"
+                        placeholder='"A","B","C"'
+                        required
+                    >
+                    <small>Introduza as filas separadas por vírgulas e entre aspas.</small>
+
+                    <label for="seats-per-row">
+                        Assentos por fila
+                    </label>
+                    <input
+                        type="number"
+                        id="seats-per-row"
+                        min="1"
+                        step="1"
+                        placeholder="Ex.: 20"
+                        required
+                    >
+
+                    <button type="submit" id="create-sector-button">
+                        Criar sector e gerar assentos
+                    </button>
+                </form>
+
+                <div id="sector-message" role="status"></div>
+
+                <h3>Sectores do evento</h3>
+
+                <label for="view-sector-event">
+                    Seleccionar evento para consultar
+                </label>
+                <select id="view-sector-event">
+                    <option value="">Seleccionar evento</option>
+                </select>
+
+                <div id="admin-sectors"></div>
+
+                <div id="admin-seats"></div>
+            </section>
+
+            <!-- Mensagens gerais -->
             <div id="admin-message" role="status"></div>
-
-            <h3>Eventos registados</h3>
-            <div id="admin-events"></div>
         </section>
     </main>
 

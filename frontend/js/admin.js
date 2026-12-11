@@ -9,6 +9,13 @@ const logoutButton = document.getElementById("logout-button");
 const adminMessage = document.getElementById("admin-message");
 const adminEvents = document.getElementById("admin-events");
 
+const sectorForm = document.getElementById("sector-form");
+const sectorEventSelect = document.getElementById("sector-event");
+const viewSectorEventSelect = document.getElementById("view-sector-event");
+const sectorMessage = document.getElementById("sector-message");
+const adminSectors = document.getElementById("admin-sectors");
+const adminSeats = document.getElementById("admin-seats");
+
 let accessToken = null;
 
 function showMessage(message, type = "info") {
@@ -55,9 +62,36 @@ async function login(email, password) {
     return data;
 }
 
+function populateEventSelects(events) {
+    const selects = [sectorEventSelect, viewSectorEventSelect];
+
+    selects.forEach((select) => {
+        const previousValue = select.value;
+
+        select.replaceChildren();
+
+        const defaultOption = document.createElement("option");
+        defaultOption.value = "";
+        defaultOption.textContent = "Seleccionar evento";
+        select.appendChild(defaultOption);
+
+        events.forEach((event) => {
+            const option = document.createElement("option");
+            option.value = event.id;
+            option.textContent = event.name;
+            select.appendChild(option);
+        });
+
+        if (events.some((event) => String(event.id) === previousValue)) {
+            select.value = previousValue;
+        }
+    });
+}
 
 async function loadEvents() {
     const events = await apiRequest("/events/");
+
+    populateEventSelects(events);
 
     adminEvents.replaceChildren();
 
@@ -138,6 +172,189 @@ async function loadEvents() {
         adminEvents.appendChild(article);
     });
 }
+
+async function loadSectors(eventId) {
+    adminSectors.replaceChildren();
+    adminSeats.replaceChildren();
+
+    if (!eventId) {
+        return;
+    }
+
+    try {
+        const sectors = await apiRequest(`/sectors/event/${eventId}`);
+
+        if (sectors.length === 0) {
+            adminSectors.textContent = "Este evento ainda não tem sectores.";
+            return;
+        }
+
+        sectors.forEach((sector) => {
+            const article = document.createElement("article");
+            const title = document.createElement("h4");
+            const price = document.createElement("p");
+            const viewButton = document.createElement("button");
+
+            title.textContent = sector.name;
+            price.textContent =
+                `Preço por assento: ${(sector.price_cents / 100).toLocaleString("pt-PT")} Kz`;
+
+            viewButton.type = "button";
+            viewButton.textContent = "Ver assentos";
+
+            viewButton.addEventListener("click", () => {
+                loadSectorSeats(sector.id, sector.name);
+            });
+
+            article.append(title, price, viewButton);
+            adminSectors.appendChild(article);
+        });
+
+    } catch (error) {
+        adminSectors.textContent = error.message;
+    }
+}
+
+async function loadSectorSeats(sectorId, sectorName) {
+    adminSeats.replaceChildren();
+
+    try {
+        const data = await apiRequest(`/seats/sector/${sectorId}`);
+
+        const title = document.createElement("h3");
+        title.textContent = `Assentos — ${sectorName}`;
+        adminSeats.appendChild(title);
+
+        if (!data.rows || data.rows.length === 0) {
+            adminSeats.textContent = "Este sector ainda não tem assentos.";
+            return;
+        }
+
+        data.rows.forEach((row) => {
+            const rowContainer = document.createElement("section");
+            const rowTitle = document.createElement("h4");
+            const seatsContainer = document.createElement("div");
+
+            rowTitle.textContent = `Fila ${row.row}`;
+            seatsContainer.className = "seat-list";
+
+            row.seats.forEach((seat) => {
+            const seatContainer = document.createElement("div");
+            const seatElement = document.createElement("span");
+
+            seatElement.textContent = seat.number;
+            seatElement.className = `seat seat-${seat.status.toLowerCase()}`;
+            seatElement.title = `Assento ${row.row}${seat.number} — ${seat.status}`;
+
+            seatContainer.appendChild(seatElement);
+
+            if (seat.status === "FREE" || seat.status === "BLOCKED") {
+                const actionButton = document.createElement("button");
+
+                const isBlocked = seat.status === "BLOCKED";
+
+                actionButton.type = "button";
+                actionButton.textContent = isBlocked ? "Desbloquear" : "Bloquear";
+
+                actionButton.addEventListener("click", async () => {
+                    const action = isBlocked ? "unblock" : "block";
+
+                    try {
+                        actionButton.disabled = true;
+
+                        await apiRequest(`/seats/${seat.id}/${action}`, {
+                            method: "PATCH"
+                        });
+
+                        await loadSectorSeats(sectorId, sectorName);
+
+                        sectorMessage.textContent = isBlocked
+                            ? "Assento desbloqueado com sucesso."
+                            : "Assento bloqueado com sucesso.";
+
+                        sectorMessage.dataset.type = "success";
+
+                    } catch (error) {
+                        actionButton.disabled = false;
+                        sectorMessage.textContent = error.message;
+                        sectorMessage.dataset.type = "error";
+                    }
+                });
+
+        seatContainer.appendChild(actionButton);
+    }
+
+    seatsContainer.appendChild(seatContainer);
+});
+
+            rowContainer.append(rowTitle, seatsContainer);
+            adminSeats.appendChild(rowContainer);
+        });
+
+    } catch (error) {
+        adminSeats.textContent = error.message;
+    }
+}
+
+sectorForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const eventId = Number(sectorEventSelect.value);
+    const name = document.getElementById("sector-name").value.trim();
+    const price = Number(document.getElementById("sector-price").value);
+    const rowsInput = document.getElementById("sector-rows").value;
+    const seatsPerRow = Number(
+        document.getElementById("seats-per-row").value
+    );
+
+    const rows = rowsInput
+        .split(",")
+        .map((row) => row.trim().replace(/^["']|["']$/g, "").trim())
+        .filter(Boolean);
+
+    if (!eventId || !name || !Number.isFinite(price) || price < 0) {
+        sectorMessage.textContent = "Preencha correctamente os dados do sector.";
+        return;
+    }
+
+    if (
+        rows.length === 0 ||
+        new Set(rows).size !== rows.length ||
+        !Number.isInteger(seatsPerRow) ||
+        seatsPerRow < 1
+    ) {
+        sectorMessage.textContent = "Verifique as filas e a quantidade de assentos.";
+        return;
+    }
+
+    const payload = {
+        event_id: eventId,
+        name,
+        price_cents: Math.round(price * 100),
+        rows,
+        seats_per_row: seatsPerRow
+    };
+
+    try {
+        sectorMessage.textContent = "A criar sector e gerar assentos...";
+
+        await apiRequest("/sectors/", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+
+        sectorForm.reset();
+
+        sectorMessage.textContent =
+            `Sector criado com sucesso. Foram gerados ${rows.length * seatsPerRow} assentos.`;
+
+        sectorMessage.dataset.type = "success";
+
+    } catch (error) {
+        sectorMessage.textContent = error.message;
+        sectorMessage.dataset.type = "error";
+    }
+});
 
 
 loginForm.addEventListener("submit", async (event) => {
@@ -242,3 +459,6 @@ cancelEditButton.addEventListener("click", () => {
     showMessage("Edição cancelada.");
 });
 
+viewSectorEventSelect.addEventListener("change", async () => {
+    await loadSectors(viewSectorEventSelect.value);
+});
