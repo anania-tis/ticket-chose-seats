@@ -146,7 +146,7 @@ Cada requisito tem um código (RF-xx) para ser referido em tarefas, commits e pu
 | RNF-03 | **Desempenho**: o mapa de um evento com até 5 000 assentos deve carregar em menos de 2 s. |
 | RNF-04 | **Acessibilidade**: assentos são `<button>` com `aria-label` (ex.: "Sector A, fila B, assento 3, livre, 5 000 Kz"); o estado não pode depender só da cor. |
 | RNF-05 | **Segurança**: validar todos os dados no backend; nunca confiar no preço enviado pelo frontend; rotas de admin protegidas. |
-| RNF-06 | **Código**: TypeScript em todo o projecto, lint (ESLint) e formatação (Prettier) obrigatórios. |
+| RNF-06 | **Manutenção do código**: requisito original de TypeScript, ESLint e Prettier. A implementação final utiliza Python e JavaScript nativo. |
 | RNF-07 | **Configuração** por variáveis de ambiente (`.env`), nunca credenciais no código. |
 
 ---
@@ -215,498 +215,612 @@ Cliente                     Frontend                         Backend            
 
 ---
 
-## 9. Arquitectura e tecnologias
 
-### 9.1 Visão
-```
-┌──────────────┐   HTTP/JSON   ┌──────────────┐    SQL    ┌──────────────┐
-│  Frontend    │ ────────────▶ │  Backend API │ ────────▶ │  PostgreSQL  │
-│  React (SPA) │ ◀──────────── │  Node/Express│ ◀──────── │              │
-└──────────────┘               └──────────────┘           └──────────────┘
-```
+## 9. Arquitectura do sistema
 
-### 9.2 Stack proposta
-| Camada | Tecnologia | Porquê |
-|---|---|---|
-| Frontend | **React + Vite + TypeScript** | Simples de começar, rápido, muito material de estudo. |
-| Estilos | **Tailwind CSS** | Rápido para criar a grelha de assentos. |
-| Pedidos HTTP / cache | **TanStack Query** | Faz o polling (RF-09) e gere loading/erro. |
-| Backend | **Node.js + Express + TypeScript** | Mesma linguagem do frontend. |
-| Validação | **Zod** | Valida o corpo dos pedidos. |
-| ORM | **Prisma** | Migrações e tipos automáticos. |
-| Base de dados | **PostgreSQL** | Transacções fiáveis (essencial para a secção 13). |
-| QR code | `qrcode` (npm) | Gerar QR do bilhete. |
-| Testes | **Vitest** + **Supertest** | Testes unitários e de API. |
-| Ambiente | **Docker Compose** | Subir a base de dados com um comando. |
+### 9.1. Visão geral
 
-> Se a equipa preferir outra stack (ex.: NestJS, Laravel, Next.js), as regras, o modelo de dados e a API continuam válidos.
+O sistema Ticket Chose Seats utiliza uma arquitectura cliente-servidor, organizada em duas aplicações principais:
 
-### 9.3 Estrutura de pastas
-```
+- **Frontend:** HTML5, CSS3 e JavaScript nativo.
+- **Backend:** Python com FastAPI.
+- **Base de dados:** PostgreSQL.
+- **ORM:** SQLAlchemy.
+- **Migrações:** Alembic.
+- **Autenticação administrativa:** JWT (JSON Web Token).
+- **Ambiente de execução:** Docker Compose.
+
+O frontend comunica com o backend através de uma API REST, utilizando pedidos HTTP e respostas em JSON.
+
+### 9.2. Tecnologias utilizadas
+
+| Componente | Tecnologia |
+|---|---|
+| Linguagem do backend | Python |
+| Framework backend | FastAPI |
+| Validação de dados | Pydantic |
+| ORM | SQLAlchemy |
+| Base de dados | PostgreSQL |
+| Migrações | Alembic |
+| Autenticação | JWT |
+| Password hashing | Biblioteca de hashing do projecto |
+| Frontend | HTML5, CSS3 e JavaScript |
+| Comunicação | Fetch API e JSON |
+| QR Code | Gerado no backend |
+| Contentorização | Docker e Docker Compose |
+
+### 9.3. Estrutura do projecto
+
+A estrutura principal do projecto é:
+
+```text
 ticket-chose-seats/
-├── Readme.md
-├── docs/
-│   └── documentation.md
-├── docker-compose.yml
 ├── backend/
-│   ├── prisma/
-│   │   ├── schema.prisma
-│   │   └── seed.ts
-│   ├── src/
-│   │   ├── app.ts              # configuração do Express
-│   │   ├── server.ts           # arranque
-│   │   ├── config/env.ts
+│   ├── alembic/
+│   │   └── versions/
+│   ├── app/
+│   │   ├── config/
+│   │   │   └── env.py
+│   │   ├── core/
+│   │   │   ├── dependencies.py
+│   │   │   ├── password.py
+│   │   │   └── security.py
+│   │   ├── database/
+│   │   │   ├── base.py
+│   │   │   └── connection.py
 │   │   ├── modules/
-│   │   │   ├── events/         # routes, controller, service, schema (zod)
-│   │   │   ├── seats/
+│   │   │   ├── admins/
+│   │   │   ├── events/
 │   │   │   ├── orders/
+│   │   │   ├── seats/
+│   │   │   ├── sectors/
+│   │   │   ├── statistics/
 │   │   │   └── tickets/
-│   │   ├── middlewares/        # erros, auth admin
-│   │   └── lib/prisma.ts
-│   ├── tests/
-│   └── .env.example
-└── frontend/
-    ├── src/
-    │   ├── api/                # funções que chamam o backend
-    │   ├── components/
-    │   │   ├── Seat.tsx
-    │   │   ├── SeatMap.tsx
-    │   │   ├── SeatLegend.tsx
-    │   │   └── OrderSummary.tsx
-    │   ├── pages/
-    │   │   ├── EventsPage.tsx
-    │   │   ├── EventSeatsPage.tsx
-    │   │   ├── CheckoutPage.tsx
-    │   │   ├── ConfirmationPage.tsx
-    │   │   ├── MyTicketsPage.tsx
-    │   │   └── admin/
-    │   ├── types/
-    │   └── main.tsx
-    └── .env.example
+│   │   └── main.py
+│   └── scripts/
+├── docs/
+├── frontend/
+│   ├── css/
+│   │   ├── admin.css
+│   │   └── style.css
+│   ├── js/
+│   │   ├── admin.js
+│   │   └── app.js
+│   ├── admin.html
+│   ├── index.html
+│   └── README.md
+└── docker-compose.yml
 ```
 
----
+### 9.4. Organização do backend
+
+O backend está dividido por módulos funcionais:
+
+- **config:** configurações e variáveis de ambiente.
+- **core:** funcionalidades transversais, como autenticação, segurança e dependências.
+- **database:** configuração da ligação à base de dados e base dos modelos SQLAlchemy.
+- **admins:** autenticação e gestão dos administradores.
+- **events:** criação, consulta, actualização e eliminação de eventos.
+- **sectors:** gestão de sectores e criação dos respectivos assentos.
+- **seats:** consulta, bloqueio e desbloqueio de assentos.
+- **orders:** processamento das encomendas e consulta das compras.
+- **tickets:** modelos e schemas dos bilhetes.
+- **statistics:** estatísticas de vendas e ocupação.
+- **main.py:** inicialização da aplicação FastAPI e registo dos routers.
+
+As operações relacionadas com a compra e emissão de bilhetes são integradas no fluxo de encomendas.
+
+### 9.5. Organização do frontend
+
+O frontend utiliza JavaScript nativo, sem framework SPA.
+
+- **index.html:** interface pública de consulta de eventos, selecção de assentos e compra.
+- **admin.html:** interface administrativa.
+- **css/style.css:** estilos da interface pública.
+- **css/admin.css:** estilos da interface administrativa.
+- **js/app.js:** lógica de consulta de eventos, mapa de assentos e compras.
+- **js/admin.js:** autenticação administrativa, gestão de eventos, sectores, assentos e estatísticas.
+
+A comunicação com o backend é realizada através da Fetch API.
+
+### 9.6. Comunicação entre componentes
+
+O fluxo geral de comunicação é:
+
+1. O utilizador interage com o frontend.
+2. O JavaScript envia um pedido HTTP à API FastAPI.
+3. O backend valida os dados recebidos.
+4. As operações necessárias são executadas através do SQLAlchemy.
+5. O PostgreSQL armazena ou devolve os dados.
+6. O backend responde em JSON.
+7. O frontend actualiza a interface.
+
+O frontend público pode ser executado através de um servidor HTTP local, enquanto o backend e a base de dados são executados através do ambiente configurado no Docker Compose.
+```
+
+```
 
 ## 10. Modelo de dados
 
-### 10.1 Diagrama
-```
-Event 1 ──── N Section 1 ──── N Seat 1 ──── 0..1 Ticket N ──── 1 Order
-```
+A aplicação utiliza PostgreSQL como sistema de gestão de base de dados e SQLAlchemy como ORM.
 
-### 10.2 Tabelas
+Os modelos estão organizados por módulos funcionais no backend.
 
-**events**
+### 10.1. Entidades principais
 
-| Campo | Tipo | Notas |
+#### Event (Evento)
+
+Representa um evento disponível para venda de bilhetes.
+
+- `id`: identificador inteiro (PK).
+- `name`: nome do evento.
+- `venue`: local de realização.
+- `description`: descrição opcional.
+- `starts_at`: data e hora do evento.
+- `image_url`: endereço opcional da imagem.
+
+#### Sector (Sector)
+
+Representa uma zona do recinto com um preço próprio.
+
+- `id`: identificador inteiro (PK).
+- `event_id`: referência ao evento (FK).
+- `name`: nome do sector.
+- `price_cents`: preço por assento, em cêntimos.
+
+Existe uma restrição de unicidade para impedir sectores com o mesmo nome no mesmo evento.
+
+#### Seat (Assento)
+
+Representa um lugar individual dentro de um sector.
+
+- `id`: identificador inteiro (PK).
+- `sector_id`: referência ao sector (FK).
+- `row`: identificação da fila.
+- `number`: número do assento.
+- `status`: estado actual do assento.
+
+Estados persistidos:
+- `FREE`: disponível.
+- `SOLD`: vendido.
+- `BLOCKED`: bloqueado pelo administrador.
+
+O estado `SELECTED` existe apenas no frontend e não é persistido na base de dados.
+
+#### Order (Encomenda)
+
+Representa uma compra efectuada por um cliente.
+
+- `id`: identificador UUID (PK).
+- `code`: código único da encomenda.
+- `event_id`: referência ao evento (FK).
+- `buyer_name`: nome do comprador.
+- `buyer_email`: endereço de e-mail do comprador.
+- `total_cents`: valor total da encomenda, em cêntimos.
+- `status`: estado da encomenda.
+- `created_at`: data e hora de criação.
+
+Estados definidos:
+- `PAID`: encomenda registada como paga.
+- `CANCELLED`: encomenda cancelada.
+
+O estado `PAID` representa o registo da compra no sistema; não significa que exista integração com um serviço externo de pagamento.
+
+#### Ticket (Bilhete)
+
+Representa o direito de utilização de um assento adquirido.
+
+- `id`: identificador UUID (PK).
+- `code`: código único do bilhete.
+- `order_id`: referência à encomenda (FK).
+- `seat_id`: referência ao assento (FK).
+- `price_cents`: preço do bilhete, em cêntimos.
+- `created_at`: data e hora de criação.
+
+A coluna `seat_id` possui uma restrição de unicidade, impedindo que o mesmo assento seja associado a vários bilhetes.
+
+#### Admin (Administrador)
+
+Representa um utilizador autorizado a aceder às funcionalidades administrativas.
+
+- `id`: identificador inteiro (PK).
+- `email`: endereço de e-mail único.
+- `hashed_password`: palavra-passe armazenada sob a forma de hash.
+- `is_active`: indica se a conta está activa.
+- `created_at`: data e hora de criação.
+
+### 10.2. Relações entre entidades
+
+- Um evento pode possuir vários sectores.
+- Um evento pode possuir várias encomendas.
+- Um sector pertence a um evento e pode possuir vários assentos.
+- Um assento pertence a um sector.
+- Um assento pode estar associado a, no máximo, um bilhete.
+- Uma encomenda pertence a um evento e pode possuir vários bilhetes.
+- Cada bilhete pertence a uma encomenda e está associado a um assento.
+
+### 10.3. Regras e integridade dos dados
+
+A base de dados aplica restrições para proteger a integridade:
+
+- Os preços e totais não podem ser negativos.
+- O número do assento deve ser positivo.
+- A fila não pode estar vazia.
+- O estado do assento deve ser `FREE`, `SOLD` ou `BLOCKED`.
+- O estado da encomenda deve ser `PAID` ou `CANCELLED`.
+- O código da encomenda e o código do bilhete são únicos.
+- Um assento não pode possuir mais de um bilhete.
+- As chaves estrangeiras garantem a relação entre as entidades.
+
+### 10.4. Tratamento de valores monetários
+
+Os valores monetários são armazenados como números inteiros em cêntimos (`price_cents` e `total_cents`).
+
+A conversão para kwanzas é realizada apenas na apresentação dos valores ao utilizador.
+
+### 10.5. Identificadores
+
+Os identificadores de eventos, sectores, assentos e administradores são inteiros.
+
+As encomendas e os bilhetes utilizam UUID, permitindo identificadores únicos para estes registos.
+
+
+## 11. API REST
+
+O backend disponibiliza uma API REST desenvolvida com FastAPI. Os endpoints recebem e devolvem dados em JSON.
+
+A documentação interactiva pode ser consultada em:
+
+`http://127.0.0.1:8000/docs`
+
+### 11.1. Autenticação administrativa
+
+| Método | Endpoint | Descrição |
 |---|---|---|
-| id | UUID (PK) | |
-| name | string | "Petro vs 1º de Agosto" |
-| description | text | opcional |
-| venue | string | "Estádio 11 de Novembro" |
-| starts_at | timestamp | data e hora |
-| image_url | string | opcional |
-| created_at | timestamp | |
+| POST | `/api/admins/login` | Autenticar administrador e obter token JWT |
 
-**sections** (sectores: Tribuna, Bancada Norte, VIP…)
+O pedido recebe o e-mail e a palavra-passe do administrador.
 
-| Campo | Tipo | Notas |
-|---|---|---|
-| id | UUID (PK) | |
-| event_id | FK → events | |
-| name | string | "Tribuna" |
-| price_cents | integer | preço de cada assento do sector |
+Em caso de autenticação válida, devolve um token de acesso JWT e o tipo de token (`bearer`).
 
-**seats**
+As rotas administrativas protegidas exigem o cabeçalho:
 
-| Campo | Tipo | Notas |
-|---|---|---|
-| id | UUID (PK) | |
-| event_id | FK → events | duplicado para consultas rápidas |
-| section_id | FK → sections | |
-| row | string | "A", "B"… |
-| number | integer | 1, 2, 3… |
-| status | enum | `AVAILABLE`, `SOLD`, `BLOCKED` (`HELD` na fase 5) |
-| version | integer | opcional, para *optimistic locking* |
-| **único** | (event_id, section_id, row, number) | evita assentos duplicados |
+`Authorization: Bearer <token>`
 
-**orders** (encomenda = uma compra, pode ter vários bilhetes)
+### 11.2. Eventos
 
-| Campo | Tipo | Notas |
-|---|---|---|
-| id | UUID (PK) | |
-| code | string único | código curto, ex.: `ORD-7F3K9Q` |
-| event_id | FK → events | |
-| buyer_name | string | |
-| buyer_email | string | |
-| total_cents | integer | calculado no backend |
-| status | enum | `PAID` (no MVP), `CANCELLED` (futuro) |
-| created_at | timestamp | |
-
-**tickets**
-
-| Campo | Tipo | Notas |
-|---|---|---|
-| id | UUID (PK) | |
-| code | string único | código do bilhete (vai no QR) |
-| order_id | FK → orders | |
-| seat_id | FK → seats, **UNIQUE** | garante RN-02 ao nível da base de dados |
-| price_cents | integer | preço no momento da compra |
-| created_at | timestamp | |
-
-### 10.3 Exemplo Prisma (ponto de partida)
-```prisma
-enum SeatStatus { AVAILABLE SOLD BLOCKED }
-enum OrderStatus { PAID CANCELLED }
-
-model Event {
-  id          String    @id @default(uuid())
-  name        String
-  description String?
-  venue       String
-  startsAt    DateTime
-  imageUrl    String?
-  createdAt   DateTime  @default(now())
-  sections    Section[]
-  seats       Seat[]
-  orders      Order[]
-}
-
-model Section {
-  id         String @id @default(uuid())
-  eventId    String
-  event      Event  @relation(fields: [eventId], references: [id])
-  name       String
-  priceCents Int
-  seats      Seat[]
-}
-
-model Seat {
-  id        String     @id @default(uuid())
-  eventId   String
-  event     Event      @relation(fields: [eventId], references: [id])
-  sectionId String
-  section   Section    @relation(fields: [sectionId], references: [id])
-  row       String
-  number    Int
-  status    SeatStatus @default(AVAILABLE)
-  ticket    Ticket?
-
-  @@unique([eventId, sectionId, row, number])
-  @@index([eventId])
-}
-
-model Order {
-  id         String      @id @default(uuid())
-  code       String      @unique
-  eventId    String
-  event      Event       @relation(fields: [eventId], references: [id])
-  buyerName  String
-  buyerEmail String
-  totalCents Int
-  status     OrderStatus @default(PAID)
-  createdAt  DateTime    @default(now())
-  tickets    Ticket[]
-}
-
-model Ticket {
-  id         String   @id @default(uuid())
-  code       String   @unique
-  orderId    String
-  order      Order    @relation(fields: [orderId], references: [id])
-  seatId     String   @unique
-  seat       Seat     @relation(fields: [seatId], references: [id])
-  priceCents Int
-  createdAt  DateTime @default(now())
-}
-```
-
----
-
-## 11. API (backend)
-
-Base: `/api`. Todas as respostas em JSON. Erros no formato:
-```json
-{ "error": { "code": "SEAT_UNAVAILABLE", "message": "Alguns assentos já foram vendidos", "details": { "seatIds": ["..."] } } }
-```
-
-### 11.1 Público
-| Método | Rota | Descrição | Respostas |
+| Método | Endpoint | Descrição | Acesso |
 |---|---|---|---|
-| GET | `/api/events` | Lista eventos futuros | 200 |
-| GET | `/api/events/:id` | Detalhe do evento + sectores | 200, 404 |
-| GET | `/api/events/:id/seats` | Todos os assentos com estado | 200, 404 |
-| POST | `/api/orders` | Compra assentos | 201, 400, 409, 422 |
-| GET | `/api/orders/:code` | Encomenda e bilhetes | 200, 404 |
-| GET | `/api/tickets/:code` | Um bilhete (para validação na entrada) | 200, 404 |
+| GET | `/events/` | Listar eventos | Público |
+| GET | `/events/{event_id}` | Consultar evento | Público |
+| POST | `/events/` | Criar evento | Admin |
+| PUT | `/events/{event_id}` | Actualizar evento | Admin |
+| DELETE | `/events/{event_id}` | Eliminar evento | Admin |
 
-**GET `/api/events/:id/seats`** — resposta:
-```json
-{
-  "eventId": "e1",
-  "sections": [
-    {
-      "id": "s1", "name": "Tribuna", "priceCents": 500000,
-      "rows": [
-        { "row": "A", "seats": [
-          { "id": "seat-1", "number": 1, "status": "AVAILABLE" },
-          { "id": "seat-2", "number": 2, "status": "SOLD" }
-        ]}
-      ]
-    }
-  ]
-}
-```
+A eliminação de um evento com encomendas associadas é recusada com HTTP 409.
 
-**POST `/api/orders`** — pedido:
-```json
-{
-  "eventId": "e1",
-  "seatIds": ["seat-1", "seat-5"],
-  "buyerName": "João Manuel",
-  "buyerEmail": "joao@example.com"
-}
-```
-Validações:
-- `seatIds`: 1 a 6 elementos, sem repetidos, todos do `eventId` indicado → senão **400**.
-- `buyerEmail` válido, `buyerName` com 2–100 caracteres → senão **400**.
-- Evento já começou → **422** (`EVENT_STARTED`).
-- Algum assento não está `AVAILABLE` → **409** (`SEAT_UNAVAILABLE`) com a lista dos assentos em causa.
+### 11.3. Sectores
 
-Resposta **201**:
-```json
-{
-  "order": { "code": "ORD-7F3K9Q", "totalCents": 1000000, "buyerName": "João Manuel" },
-  "tickets": [
-    { "code": "TCK-A1B2C3", "section": "Tribuna", "row": "A", "number": 1, "priceCents": 500000 },
-    { "code": "TCK-D4E5F6", "section": "Tribuna", "row": "A", "number": 5, "priceCents": 500000 }
-  ]
-}
-```
+| Método | Endpoint | Descrição | Acesso |
+|---|---|---|---|
+| GET | `/sectors/event/{event_id}` | Listar sectores de um evento | Público |
+| POST | `/sectors/` | Criar sector e respectivos assentos | Admin |
 
-### 11.2 Administração (protegido)
-No MVP, proteger com um cabeçalho `x-admin-key` comparado com `ADMIN_API_KEY` do `.env`. Na fase 6 passa a JWT.
+A criação de um sector requer que o evento exista.
 
-| Método | Rota | Descrição |
-|---|---|---|
-| POST | `/api/admin/events` | Cria evento |
-| PUT | `/api/admin/events/:id` | Edita evento |
-| POST | `/api/admin/events/:id/sections` | Cria sector e gera assentos: `{ name, priceCents, rows: ["A","B","C"], seatsPerRow: 20 }` |
-| PATCH | `/api/admin/seats/:id` | Bloqueia/desbloqueia: `{ status: "BLOCKED" \| "AVAILABLE" }` (não permitido se `SOLD`) |
-| GET | `/api/admin/events/:id/stats` | `{ total, sold, available, blocked, revenueCents }` |
+### 11.4. Assentos
 
----
+| Método | Endpoint | Descrição | Acesso |
+|---|---|---|---|
+| GET | `/seats/sector/{sector_id}` | Consultar assentos de um sector | Público |
+| PATCH | `/seats/{seat_id}/block` | Bloquear assento | Admin |
+| PATCH | `/seats/{seat_id}/unblock` | Desbloquear assento | Admin |
 
-## 12. Interface (frontend)
+Regras:
+- Um assento vendido não pode ser bloqueado.
+- Apenas um assento bloqueado pode ser desbloqueado.
+- As operações inválidas devolvem HTTP 409.
 
-### 12.1 Páginas
-| Rota | Página | Conteúdo |
-|---|---|---|
-| `/` | Lista de eventos | Cartões com imagem, nome, data, local, "desde X Kz", botão **Escolher lugares**. |
-| `/events/:id` | Mapa de assentos | Cabeçalho do evento, indicação do campo/palco, mapa, legenda, resumo lateral (ou inferior no telemóvel) com botão **Comprar**. |
-| `/events/:id/checkout` | Finalizar | Lista dos assentos, total, formulário nome/e-mail, **Confirmar pagamento**. |
-| `/orders/:code` | Confirmação | Mensagem de sucesso e bilhetes com QR code; botão imprimir. |
-| `/my-tickets` | Os meus bilhetes | Campo para inserir código da encomenda. |
-| `/admin/...` | Administração | Criar evento, gerar sectores, ver estatísticas, bloquear assentos. |
+### 11.5. Encomendas
 
-### 12.2 Componentes principais
-- **`<Seat />`** — recebe `seat`, `isSelected`, `onToggle`. Renderiza um `<button>`:
-  - `disabled` quando `status !== 'AVAILABLE'`;
-  - classes de cor conforme o estado;
-  - `aria-pressed={isSelected}` e `aria-label` descritivo;
-  - `title` com sector/fila/número/preço.
-- **`<SeatMap />`** — recebe os sectores e desenha filas (letra da fila à esquerda, assentos em linha).
-- **`<SeatLegend />`** — mostra o significado das cores.
-- **`<OrderSummary />`** — lista seleccionados, total, botão Comprar (desactivado se vazio).
+| Método | Endpoint | Descrição | Acesso |
+|---|---|---|---|
+| POST | `/orders/` | Criar encomenda e emitir bilhetes | Público |
+| GET | `/orders/{order_code}?email={email}` | Consultar encomenda | Público |
 
-### 12.3 Lógica de selecção (exemplo)
-```tsx
-const MAX_SEATS = 6;
-const [selected, setSelected] = useState<Set<string>>(new Set());
+A criação de uma encomenda recebe:
+- Identificador do evento.
+- Lista de identificadores dos assentos.
+- Nome do comprador.
+- E-mail do comprador.
 
-function toggleSeat(seatId: string) {
-  setSelected(prev => {
-    const next = new Set(prev);
-    if (next.has(seatId)) next.delete(seatId);
-    else if (next.size < MAX_SEATS) next.add(seatId);
-    else toast(`Pode escolher no máximo ${MAX_SEATS} assentos`);
-    return next;
-  });
-}
-```
+O backend valida os dados, calcula os preços com base nos sectores e processa a compra.
 
-Quando os dados do mapa forem actualizados (polling), **remover da selecção** qualquer assento que tenha deixado de estar `AVAILABLE` e avisar o utilizador.
+A resposta de sucesso utiliza HTTP 201 e contém os dados da encomenda e os bilhetes emitidos.
 
-### 12.4 Tratamento de erros na compra
-- **409** → mostrar "Os assentos X, Y acabaram de ser vendidos. Escolha outros.", remover esses assentos da selecção e recarregar o mapa.
-- **400/422** → mostrar a mensagem devolvida.
-- Erro de rede → "Não foi possível concluir a compra. Tente novamente." (não assumir que falhou nem que teve sucesso — o utilizador pode verificar em `/my-tickets`).
-- Desactivar o botão **Confirmar** enquanto o pedido está em curso (evita compra dupla por duplo clique).
+Principais respostas de erro:
+- HTTP 404: evento inexistente.
+- HTTP 409: evento já iniciado ou assentos indisponíveis.
+- HTTP 422: limite de assentos excedido ou dados inválidos.
 
----
+A consulta de uma encomenda requer o código da encomenda e o e-mail do comprador.
 
-## 13. O problema da concorrência (importante)
+### 11.6. Estatísticas
 
-**Cenário:** a Ana e o Bruno vêem o assento B03 livre e clicam em Comprar no mesmo segundo. Se o backend fizer:
+| Método | Endpoint | Descrição | Acesso |
+|---|---|---|---|
+| GET | `/statistics/events/{event_id}` | Consultar estatísticas de um evento | Admin |
 
-```ts
-// ❌ ERRADO — condição de corrida
-const seat = await prisma.seat.findUnique({ where: { id } });
-if (seat.status === 'AVAILABLE') {
-  await prisma.seat.update({ where: { id }, data: { status: 'SOLD' } });
-}
-```
-os dois pedidos podem ler `AVAILABLE` antes de qualquer um escrever, e **ambos compram**.
+A resposta inclui:
+- `event_id`: identificador do evento.
+- `total_seats`: total de assentos.
+- `sold_seats`: assentos vendidos.
+- `available_seats`: assentos disponíveis.
+- `blocked_seats`: assentos bloqueados.
+- `revenue_cents`: receita em cêntimos.
 
-**Solução:** fazer a verificação e a actualização numa única instrução condicional, dentro de uma transacção:
+### 11.7. Códigos HTTP
 
-```ts
-// ✅ CERTO
-const result = await prisma.$transaction(async (tx) => {
-  const updated = await tx.seat.updateMany({
-    where: { id: { in: seatIds }, eventId, status: 'AVAILABLE' },
-    data:  { status: 'SOLD' },
-  });
-
-  if (updated.count !== seatIds.length) {
-    // algum assento já não estava livre → lançar erro faz ROLLBACK de tudo
-    throw new SeatUnavailableError(/* descobrir quais falharam */);
-  }
-
-  const seats = await tx.seat.findMany({ where: { id: { in: seatIds } }, include: { section: true } });
-  const totalCents = seats.reduce((sum, s) => sum + s.section.priceCents, 0);
-
-  const order = await tx.order.create({ data: { /* ... */ totalCents } });
-  await tx.ticket.createMany({
-    data: seats.map(s => ({ orderId: order.id, seatId: s.id, priceCents: s.section.priceCents, code: generateCode('TCK') })),
-  });
-  return order;
-});
-```
-
-A base de dados garante que só um dos `UPDATE ... WHERE status = 'AVAILABLE'` consegue mudar a linha. Como segunda barreira, `tickets.seat_id` é **UNIQUE**.
-
-> ✅ Há um teste obrigatório para isto na secção 15.
-
----
-
-## 14. Plano de desenvolvimento passo a passo
-
-Cada fase termina com algo que funciona e pode ser demonstrado. Não avançar para a fase seguinte sem cumprir os critérios de aceitação.
-
-### Fase 0 — Preparação do ambiente (½ dia)
-- [ ] Instalar Node.js LTS, Docker, Git, VS Code (extensões: ESLint, Prettier, Prisma).
-- [ ] Criar `docker-compose.yml` com PostgreSQL.
-- [ ] Criar `backend/` (Express + TS) e `frontend/` (Vite React TS).
-- [ ] Configurar ESLint + Prettier nos dois.
-- [ ] Criar `.env.example` em cada pasta.
-
-**Aceitação:** `docker compose up -d`, `npm run dev` no backend responde em `GET /api/health` → `{ "status": "ok" }`; o frontend abre no browser.
-
-### Fase 1 — Base de dados e seed (1 dia)
-- [ ] Escrever `schema.prisma` (secção 10.3) e correr a primeira migração.
-- [ ] Criar `seed.ts` com 2 eventos, cada um com 2–3 sectores, 5 filas × 10 assentos; marcar alguns como `SOLD` e `BLOCKED`.
-
-**Aceitação:** `npx prisma studio` mostra os dados; `npm run seed` pode ser corrido várias vezes sem erro.
-
-### Fase 2 — API de leitura (1–2 dias)
-- [ ] `GET /api/events`
-- [ ] `GET /api/events/:id`
-- [ ] `GET /api/events/:id/seats` agrupado por sector e fila, ordenado.
-- [ ] Middleware de erros com o formato da secção 11.
-- [ ] Testes com Supertest.
-
-**Aceitação:** as três rotas devolvem o formato documentado; 404 para id inexistente.
-
-### Fase 3 — Frontend: lista e mapa (2–3 dias)
-- [ ] Página de eventos (RF-01, RF-02).
-- [ ] Componentes `Seat`, `SeatMap`, `SeatLegend` (RF-05 a RF-08).
-- [ ] Selecção com limite de 6 (RF-10, RF-11).
-- [ ] `OrderSummary` com total e botão Comprar (RF-12, RF-13).
-- [ ] Polling de 5 s com TanStack Query (`refetchInterval: 5000`) (RF-09).
-- [ ] Versão telemóvel.
-
-**Aceitação:** assentos vendidos/bloqueados não são clicáveis; seleccionar/desseleccionar actualiza o total; alterar um assento para `SOLD` no Prisma Studio faz o mapa actualizar sozinho em ≤ 5 s.
-
-### Fase 4 — Compra (2–3 dias)
-- [ ] `POST /api/orders` com validação Zod e transacção (secção 13).
-- [ ] Geração de códigos de encomenda e bilhete.
-- [ ] `GET /api/orders/:code` e `GET /api/tickets/:code`.
-- [ ] Página de checkout, confirmação com QR code, e "Os meus bilhetes".
-- [ ] Tratamento de erro 409 no frontend (secção 12.4).
-- [ ] Teste de concorrência.
-
-**Aceitação:** compra de 2 assentos gera 1 encomenda e 2 bilhetes; os assentos ficam inactivos para outro browser; o teste de concorrência passa.
-
-### Fase 5 — Melhorias de tempo real (opcional, 2–3 dias)
-- [ ] Substituir polling por **WebSocket** (Socket.IO): o backend emite `seats:updated` com os ids alterados após cada compra.
-- [ ] Reserva temporária (`HELD`) de 5 minutos ao entrar no checkout, com libertação automática (job a cada minuto ou `held_until` comparado na leitura).
-
-### Fase 6 — Administração e autenticação (3–4 dias)
-- [ ] Rotas de admin (secção 11.2) protegidas.
-- [ ] Páginas de admin: criar evento, gerar sectores, bloquear assentos, estatísticas (RF-03, RF-04, RF-21, RF-22).
-- [ ] (Opcional) Contas de cliente com login (JWT) e lista de bilhetes do utilizador.
-
-### Fase 7 — Entrega (1–2 dias)
-- [ ] Rever README e esta documentação.
-- [ ] Testes a passar na CI (GitHub Actions: lint + testes).
-- [ ] Deploy (ex.: frontend no Vercel/Netlify, backend + Postgres no Render/Railway).
-
----
-
-## 15. Testes
-
-### Backend (obrigatórios)
-| Teste | Esperado |
+| Código | Significado |
 |---|---|
-| Listar assentos de evento inexistente | 404 |
-| Comprar 2 assentos livres | 201, 2 bilhetes, assentos `SOLD` |
-| Comprar com um assento já `SOLD` | 409 e **nenhum** assento alterado |
-| Comprar assento `BLOCKED` | 409 |
-| Comprar 7 assentos | 400 |
-| `seatIds` repetidos ou de outro evento | 400 |
-| Preço enviado pelo cliente é ignorado | `totalCents` calculado pelo servidor |
-| **Concorrência:** 10 pedidos em paralelo (`Promise.all`) para o mesmo assento | exactamente **1** devolve 201, os outros 409; existe 1 só bilhete para o assento |
-
-
-### Frontend
-- `Seat` com estado `SOLD` está `disabled`.
-- Clicar num assento livre adiciona-o ao resumo; clicar de novo remove-o.
-- Não é possível seleccionar o 7º assento.
-- Botão Comprar desactivado sem selecção.
-
-### Teste manual (checklist antes de cada entrega)
-1. Abrir o mesmo evento em dois browsers.
-2. Comprar um assento no browser 1.
-3. Confirmar que no browser 2 ele fica cinzento em ≤ 5 s.
-4. Seleccionar o mesmo assento nos dois antes de comprar e confirmar em ambos → apenas um consegue.
+| 200 | Pedido processado com sucesso |
+| 201 | Recurso criado com sucesso |
+| 401 | Autenticação inválida ou ausente |
+| 404 | Recurso não encontrado |
+| 409 | Conflito com o estado actual dos dados |
+| 422 | Dados inválidos ou regra de negócio não satisfeita |
 
 ---
 
-## 16. Convenções de trabalho
 
-- **Branches:** `feature/RF-10-selecao-assentos`, `fix/erro-409-checkout`.
-- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) — `feat(seats): permitir seleccionar assento (RF-10)`.
-- **Pull requests:** pequenas, com descrição do que foi feito, como testar e capturas de ecrã se houver UI. Pelo menos uma revisão antes de fazer merge.
-- **Nomes:** código em inglês (`seat`, `order`), textos da interface em português.
-- **Dinheiro:** sempre em cêntimos (`priceCents`), formatar só na apresentação:
-  ```ts
-  new Intl.NumberFormat('pt-AO', { style: 'currency', currency: 'AOA' }).format(cents / 100)
-  ```
-- **Datas:** guardar em UTC, mostrar no fuso do utilizador.
-- **Quando estiveres bloqueado mais de 1 hora**, pede ajuda — explica o que tentaste.
+## 12. Frontend
+
+O frontend foi desenvolvido com HTML5, CSS3 e JavaScript nativo, sem utilização de frameworks SPA.
+
+A aplicação disponibiliza duas interfaces:
+
+### 12.1. Interface pública
+
+Ficheiro principal: `frontend/index.html`
+
+Permite ao utilizador:
+
+- Consultar os eventos disponíveis.
+- Seleccionar um evento.
+- Consultar os sectores e os respectivos assentos.
+- Visualizar o estado dos assentos.
+- Seleccionar e remover assentos da selecção.
+- Consultar a quantidade de assentos seleccionados e o valor total.
+- Preencher os dados do comprador.
+- Confirmar uma encomenda.
+- Consultar a confirmação da compra e os bilhetes emitidos.
+
+A lógica está implementada em `frontend/js/app.js`.
+
+O mapa de assentos distingue os seguintes estados:
+
+- Disponível (`FREE`).
+- Seleccionado (`SELECTED`), estado temporário mantido no frontend.
+- Vendido (`SOLD`).
+- Bloqueado (`BLOCKED`).
+
+Os assentos vendidos e bloqueados não podem ser seleccionados.
+
+O frontend actualiza periodicamente o mapa de assentos para reflectir alterações efectuadas por outros utilizadores.
+
+### 12.2. Interface administrativa
+
+Ficheiro principal: `frontend/admin.html`
+
+Disponibiliza funcionalidades para administradores autenticados:
+
+- Iniciar e terminar sessão.
+- Criar, consultar, actualizar e eliminar eventos.
+- Criar sectores e gerar os respectivos assentos.
+- Consultar sectores e assentos.
+- Bloquear e desbloquear assentos.
+- Consultar estatísticas dos eventos.
+
+A lógica está implementada em `frontend/js/admin.js`.
+
+O token JWT recebido durante a autenticação é mantido em memória no JavaScript e enviado nos pedidos às rotas protegidas.
+
+### 12.3. Comunicação com o backend
+
+A comunicação é realizada através da Fetch API.
+
+Os pedidos utilizam HTTP e os dados são transmitidos em JSON.
+
+O frontend trata as respostas e apresenta mensagens de sucesso, aviso ou erro, incluindo conflitos de compra, como a indisponibilidade de assentos.
+
+### 12.4. Acessibilidade e responsividade
+
+A interface utiliza atributos semânticos e elementos de acessibilidade, incluindo:
+
+- `aria-label`.
+- `aria-pressed`.
+- Regiões com `aria-live`.
+- Estados visuais diferenciados.
+- Controlos desactivados para assentos indisponíveis.
+
+A interface foi desenvolvida para se adaptar a diferentes dimensões de ecrã.
+
+---
+
+## 13. Concorrência e consistência das compras
+
+A compra de assentos exige controlo de concorrência para impedir que dois compradores adquiram o mesmo lugar.
+
+### 13.1. Problema de concorrência
+
+Uma condição de corrida pode ocorrer quando dois utilizadores tentam comprar simultaneamente o mesmo assento.
+
+Sem controlo adequado, ambos poderiam receber uma confirmação de compra para o mesmo lugar.
+
+### 13.2. Tratamento implementado
+
+O backend processa a criação da encomenda através de uma transacção na base de dados.
+
+O processo inclui:
+
+1. Receber e validar os dados da encomenda.
+2. Verificar se o evento existe e ainda não começou.
+3. Validar os assentos solicitados.
+4. Verificar a disponibilidade dos assentos.
+5. Calcular os preços com base nos sectores.
+6. Criar a encomenda.
+7. Criar os respectivos bilhetes.
+8. Actualizar os estados dos assentos para `SOLD`.
+9. Confirmar a transacção.
+
+Se ocorrer uma falha durante o processamento, a transacção é revertida, evitando que a encomenda fique parcialmente registada.
+
+### 13.3. Tratamento de conflitos
+
+Quando um ou mais assentos deixam de estar disponíveis, o backend devolve HTTP 409.
+
+O frontend apresenta uma mensagem ao utilizador, actualiza o mapa de assentos e remove da selecção os lugares que já não estão disponíveis.
+
+### 13.4. Verificação de concorrência
+
+Foi realizada uma verificação prática com dois pedidos de compra concorrentes para o mesmo assento.
+
+O resultado observado foi:
+
+- Um pedido recebeu HTTP 201 e criou a encomenda.
+- O outro recebeu HTTP 409, indicando que o assento já não estava disponível.
+- O estado final do assento foi confirmado como `SOLD`.
+
+Este comportamento demonstra que o sistema impede a venda duplicada do mesmo assento no cenário testado.
+
+---
+
+## 14. Implementação do projecto
+
+O desenvolvimento foi realizado de forma incremental, seguindo os requisitos funcionais e não funcionais definidos para o sistema.
+
+### 14.1. Funcionalidades implementadas
+
+O projecto inclui:
+
+- Gestão de eventos.
+- Gestão de sectores e geração de assentos.
+- Consulta do mapa de assentos.
+- Selecção e remoção de assentos.
+- Limitação da quantidade de assentos por encomenda.
+- Cálculo dos preços no backend.
+- Registo de encomendas.
+- Emissão de bilhetes com códigos únicos e QR Code.
+- Protecção contra venda duplicada de assentos.
+- Consulta de encomendas.
+- Gestão administrativa de assentos.
+- Estatísticas de vendas e ocupação.
+
+### 14.2. Requisitos não funcionais
+
+Foram trabalhados os seguintes requisitos:
+
+- **RNF-01 — Consistência:** utilização de transacções e controlo de disponibilidade para impedir vendas duplicadas.
+- **RNF-02 — Responsividade:** adaptação da interface a diferentes dimensões de ecrã.
+- **RNF-03 — Desempenho:** optimização do carregamento do mapa de assentos e verificação com um cenário de 5.000 assentos.
+- **RNF-04 — Acessibilidade:** utilização de atributos ARIA e identificação dos estados dos assentos.
+- **RNF-05 — Segurança:** autenticação administrativa, validação no backend e cálculo dos preços no servidor.
+- **RNF-06 — Organização e manutenção:** separação do código em módulos funcionais e utilização de estruturas de validação.
+- **RNF-07 — Configuração:** utilização de configurações e variáveis de ambiente para os parâmetros da aplicação.
+
+A implementação utiliza Python e JavaScript. A exigência original de TypeScript, ESLint e Prettier não corresponde à stack efectivamente adoptada.
+
+---
+
+## 15. Testes e validação
+
+A validação do sistema foi realizada através de pedidos HTTP, utilização da documentação interactiva do FastAPI e verificações práticas das funcionalidades.
+
+### 15.1. Testes funcionais
+
+Foram verificadas funcionalidades como:
+
+- Consulta de eventos.
+- Consulta de sectores e assentos.
+- Criação e gestão de eventos.
+- Criação de sectores e assentos.
+- Selecção de assentos.
+- Criação de encomendas.
+- Emissão e consulta de bilhetes.
+- Bloqueio e desbloqueio de assentos.
+- Consulta de estatísticas.
+- Autenticação administrativa.
+
+### 15.2. Testes de consistência
+
+Foi verificado o comportamento de pedidos concorrentes de compra do mesmo assento.
+
+O sistema aceitou uma encomenda com HTTP 201 e recusou a outra com HTTP 409.
+
+Também foi confirmado que o assento terminou no estado `SOLD`.
+
+### 15.3. Testes de desempenho
+
+Foi utilizado um cenário com 5.000 assentos distribuídos por cinco filas.
+
+Foram realizadas cinco consultas ao mapa de assentos, com os pedidos observados abaixo dos dois segundos.
+
+O resultado observado variou entre o primeiro carregamento e os pedidos seguintes, devido ao aquecimento inicial e à execução das consultas.
+
+### 15.4. Limitações dos testes
+
+As verificações descritas representam testes práticos realizados durante o desenvolvimento.
+
+Não se deve considerar que existe uma suite automatizada completa enquanto não forem implementados e executados testes automatizados para os módulos e cenários do sistema.
+
+---
+
+## 16. Git e controlo de versões
+
+O projecto utiliza Git para controlo de versões e organização do desenvolvimento.
+
+### 16.1. Convenção de branches
+
+São utilizadas branches com nomes descritivos, por exemplo:
+
+- `main`: branch principal.
+- `feat/init`: branch de desenvolvimento inicial.
+- `feat/seat-management`: implementação e evolução da gestão de assentos.
+
+### 16.2. Convenção de commits
+
+Os commits seguem uma convenção inspirada em Conventional Commits:
+
+- `feat`: introdução de funcionalidades.
+- `fix`: correcção de erros.
+- `docs`: alterações à documentação.
+- `refactor`: reorganização do código sem alterar o comportamento.
+- `test`: alterações relacionadas com testes.
+
+Sempre que possível, os commits fazem referência ao requisito relacionado, por exemplo:
+
+`feat(RF-16): handle unavailable seats`
+
+### 16.3. Pull Requests
+
+As alterações são organizadas em branches e integradas através de Pull Requests, permitindo rever o trabalho antes da integração na branch de destino.
 
 ---
 
 ## 17. Funcionalidades futuras
 
-- Pagamento real (Multicaixa Express / referência / cartão).
-- Envio do bilhete por e-mail em PDF.
-- Validação de bilhetes à entrada (app que lê o QR e marca como usado).
-- Cancelamento e reembolso (assento volta a `AVAILABLE`).
-- Mapas de estádio com formas reais (SVG) em vez de grelha.
-- Preços diferentes por fila e descontos (criança, sócio).
-- Relatórios de vendas exportáveis (CSV/Excel).
+As seguintes funcionalidades não fazem parte da implementação actual e poderão ser consideradas em versões futuras:
+
+- Integração com pagamentos reais, como Multicaixa Express, referências ou cartões.
+- Envio de bilhetes por e-mail em PDF.
+- Validação dos bilhetes à entrada através da leitura do QR Code.
+- Cancelamento e reembolso de compras.
+- Libertação automática de assentos após cancelamento.
+- Mapas de recintos com representação gráfica SVG.
+- Preços diferenciados por fila.
+- Descontos para categorias específicas de clientes.
+- Relatórios de vendas exportáveis em CSV ou Excel.
+- Autenticação e gestão de contas de clientes.
 
 ---
 
@@ -714,13 +828,16 @@ Cada fase termina com algo que funciona e pode ser demonstrado. Não avançar pa
 
 | Termo | Significado |
 |---|---|
-| **Evento** | A actividade (jogo, concerto) com data, hora e local. |
-| **Sector** | Zona do local com o mesmo preço (Tribuna, Bancada Norte, VIP). |
-| **Fila** | Linha de assentos dentro de um sector, identificada por letra. |
-| **Assento** | Lugar individual; corresponde a no máximo um bilhete. |
-| **Encomenda (Order)** | Uma compra; pode conter vários bilhetes. |
-| **Bilhete (Ticket)** | Comprovativo de direito a um assento, com código único e QR. |
-| **Transacção** | Conjunto de operações na base de dados que acontece "tudo ou nada". |
-| **Condição de corrida** | Erro quando dois pedidos simultâneos interferem um com o outro. |
-| **Polling** | O frontend pergunta ao servidor periodicamente se há mudanças. |
-| **Seed** | Script que preenche a base de dados com dados de exemplo. |
+| **Evento** | Actividade, como um jogo ou concerto, com data, hora e local. |
+| **Sector** | Zona do recinto com uma determinada configuração e preço. |
+| **Fila** | Linha de assentos dentro de um sector. |
+| **Assento** | Lugar individual disponível para aquisição. |
+| **Encomenda (Order)** | Registo de uma compra que pode conter vários bilhetes. |
+| **Bilhete (Ticket)** | Comprovativo associado a um assento e a uma encomenda, com código único e QR Code. |
+| **Administrador** | Utilizador autorizado a gerir as funcionalidades administrativas. |
+| **Transacção** | Conjunto de operações na base de dados que deve ser concluído integralmente ou revertido. |
+| **Condição de corrida** | Situação em que operações simultâneas podem interferir entre si. |
+| **Polling** | Consulta periódica ao servidor para detectar alterações nos dados. |
+| **Seed** | Script utilizado para inserir dados iniciais ou de exemplo. |
+| **JWT** | JSON Web Token utilizado para autenticação e autorização. |
+| **API REST** | Interface que permite a comunicação entre aplicações através de HTTP. |
