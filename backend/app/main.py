@@ -8,6 +8,8 @@ from app.modules.sectors.router import router as sectors_router
 from app.modules.seats.router import router as seats_router
 from app.modules.orders.router import router as orders_router
 
+from app.modules.statistics.router import router as statistics_router
+
 app = FastAPI()
 
 app.add_middleware(
@@ -26,3 +28,4 @@ app.include_router(admins_router)
 app.include_router(sectors_router)
 app.include_router(seats_router)
 app.include_router(orders_router)
+app.include_router(statistics_router)

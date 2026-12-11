@@ -16,6 +16,10 @@ const sectorMessage = document.getElementById("sector-message");
 const adminSectors = document.getElementById("admin-sectors");
 const adminSeats = document.getElementById("admin-seats");
 
+const statisticsEventSelect = document.getElementById("statistics-event");
+const statisticsMessage = document.getElementById("statistics-message");
+const eventStatistics = document.getElementById("event-statistics");
+
 let accessToken = null;
 
 function showMessage(message, type = "info") {
@@ -63,8 +67,11 @@ async function login(email, password) {
 }
 
 function populateEventSelects(events) {
-    const selects = [sectorEventSelect, viewSectorEventSelect];
-
+    const selects = [
+        sectorEventSelect,
+        viewSectorEventSelect,
+        statisticsEventSelect
+    ];
     selects.forEach((select) => {
         const previousValue = select.value;
 
@@ -214,6 +221,58 @@ async function loadSectors(eventId) {
         adminSectors.textContent = error.message;
     }
 }
+
+
+async function loadEventStatistics(eventId) {
+    eventStatistics.replaceChildren();
+    statisticsMessage.textContent = "";
+
+    if (!eventId) {
+        eventStatistics.textContent =
+            "Selecciona um evento para consultar as estatísticas.";
+        return;
+    }
+
+    try {
+        statisticsMessage.textContent = "A carregar estatísticas...";
+
+        const data = await apiRequest(
+            `/statistics/events/${eventId}`
+        );
+
+        const indicators = [
+            ["Total de assentos", data.total_seats],
+            ["Assentos vendidos", data.sold_seats],
+            ["Assentos disponíveis", data.available_seats],
+            ["Assentos bloqueados", data.blocked_seats],
+            [
+                "Receita total",
+                `${(data.revenue_cents / 100).toLocaleString("pt-PT")} Kz`
+            ]
+        ];
+
+        indicators.forEach(([label, value]) => {
+            const article = document.createElement("article");
+            const title = document.createElement("h4");
+            const result = document.createElement("p");
+
+            title.textContent = label;
+            result.textContent = value;
+
+            article.append(title, result);
+            eventStatistics.appendChild(article);
+        });
+
+        statisticsMessage.textContent =
+            "Estatísticas carregadas com sucesso.";
+        statisticsMessage.dataset.type = "success";
+
+    } catch (error) {
+        statisticsMessage.textContent = error.message;
+        statisticsMessage.dataset.type = "error";
+    }
+}
+
 
 async function loadSectorSeats(sectorId, sectorName) {
     adminSeats.replaceChildren();
@@ -461,4 +520,8 @@ cancelEditButton.addEventListener("click", () => {
 
 viewSectorEventSelect.addEventListener("change", async () => {
     await loadSectors(viewSectorEventSelect.value);
+});
+
+statisticsEventSelect.addEventListener("change", async () => {
+    await loadEventStatistics(statisticsEventSelect.value);
 });
