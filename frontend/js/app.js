@@ -395,6 +395,7 @@ async function submitBooking(event) {
 }
 
 
+
 function renderConfirmation(result) {
     const order = result.order;
     const tickets = result.tickets || [];
@@ -412,6 +413,15 @@ function renderConfirmation(result) {
     `;
 
     const ticketList = confirmationSection.querySelector("#ticket-list");
+
+    // Download de todos os bilhetes num único PDF.
+    const downloadAll = document.createElement("a");
+    downloadAll.href =
+        `${API_URL}/tickets/orders/${encodeURIComponent(order.code)}/pdf?email=${encodeURIComponent(order.buyer_email)}`;
+    downloadAll.textContent = "Descarregar todos os bilhetes (PDF)";
+    downloadAll.className = "download-button";
+
+    ticketList.appendChild(downloadAll);
 
     tickets.forEach(ticket => {
         const ticketElement = document.createElement("article");
@@ -438,11 +448,20 @@ function renderConfirmation(result) {
             ticketElement.appendChild(qr);
         }
 
+        // Download individual: utiliza o ID interno do bilhete.
+        const downloadOne = document.createElement("a");
+        downloadOne.href =
+            `${API_URL}/tickets/orders/${encodeURIComponent(order.code)}/${encodeURIComponent(ticket.id)}/pdf?email=${encodeURIComponent(order.buyer_email)}`;
+        downloadOne.textContent = "Descarregar este bilhete (PDF)";
+        downloadOne.className = "download-button";
+
+        ticketElement.appendChild(downloadOne);
         ticketList.appendChild(ticketElement);
     });
 
     confirmationSection.scrollIntoView({ behavior: "smooth" });
 }
+
 
 
 eventSelect.addEventListener("change", event => {

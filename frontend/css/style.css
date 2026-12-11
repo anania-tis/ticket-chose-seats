@@ -127,13 +127,20 @@ select {
 }
 
 .seat-button {
+    flex: 0 0 36px;
     width: 36px;
+    min-width: 36px;
+    max-width: 36px;
     height: 36px;
+    box-sizing: border-box;
+    padding: 0;
     border: none;
     border-radius: 6px;
     color: white;
     cursor: pointer;
     font-weight: bold;
+    font-size: 10px;
+    white-space: nowrap;
 }
 
 .seat-button:disabled {
@@ -256,11 +263,13 @@ select {
     }
 
     .seat-button {
-        flex: 0 0 32px;
-        width: 32px;
-        height: 36px;
-        font-size: 12px;
-    }
+    flex: 0 0 36px;
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    height: 36px;
+    font-size: 10px;
+}
 
     .booking-section form {
         width: 100%;

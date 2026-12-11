@@ -128,6 +128,7 @@ Cada requisito tem um código (RF-xx) para ser referido em tarefas, commits e pu
 |---|---|
 | RF-19 | O cliente deve poder consultar os seus bilhetes pelo código da encomenda ou pelo e-mail. |
 | RF-20 | O bilhete mostra: evento, data, local, sector, fila, assento, preço, nome do comprador, código e QR code. |
+| RF-23 | O cliente deve poder descarregar os bilhetes em formato PDF, individualmente ou todos os bilhetes de uma encomenda num único ficheiro, com cada bilhete numa página separada. |
 
 ### Administração
 | Código | Descrição |
@@ -304,7 +305,9 @@ O backend está dividido por módulos funcionais:
 - **sectors:** gestão de sectores e criação dos respectivos assentos.
 - **seats:** consulta, bloqueio e desbloqueio de assentos.
 - **orders:** processamento das encomendas e consulta das compras.
-- **tickets:** modelos e schemas dos bilhetes.
+- **tickets:** modelos e schemas dos bilhetes.- **tickets:** modelos, schemas, endpoints de download e geração de bilhetes em PDF.
+  - `router.py`: disponibiliza os endpoints de download individual e combinado.
+  - `pdf_service.py`: gera os documentos PDF com os dados e QR Codes dos bilhetes.
 - **statistics:** estatísticas de vendas e ocupação.
 - **main.py:** inicialização da aplicação FastAPI e registo dos routers.
 
@@ -527,6 +530,18 @@ Regras:
 |---|---|---|---|
 | POST | `/orders/` | Criar encomenda e emitir bilhetes | Público |
 | GET | `/orders/{order_code}?email={email}` | Consultar encomenda | Público |
+| GET | `/tickets/orders/{order_code}/pdf?email={email}` | Descarregar todos os bilhetes da encomenda num único PDF | Público |
+| GET | `/tickets/orders/{order_code}/{ticket_id}/pdf?email={email}` | Descarregar um bilhete individual em PDF | Público |
+
+Os downloads em PDF requerem o código da encomenda e o e-mail do comprador.
+
+O sistema disponibiliza duas modalidades:
+
+- **PDF individual:** gera um ficheiro PDF com os dados e o QR Code de um único bilhete.
+- **PDF da encomenda:** gera um único ficheiro PDF com todos os bilhetes, colocando cada bilhete numa página separada.
+
+A geração dos documentos é realizada no backend através da biblioteca ReportLab. Os ficheiros são devolvidos com o tipo de conteúdo `application/pdf`.
+
 
 A criação de uma encomenda recebe:
 - Identificador do evento.
@@ -750,6 +765,8 @@ Foram verificadas funcionalidades como:
 - Bloqueio e desbloqueio de assentos.
 - Consulta de estatísticas.
 - Autenticação administrativa.
+- Download individual de bilhetes em PDF.
+- Download combinado de todos os bilhetes de uma encomenda em PDF, com uma página por bilhete.
 
 ### 15.2. Testes de consistência
 

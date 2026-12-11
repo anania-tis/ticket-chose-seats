@@ -42,3 +42,4 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 uvicorn==0.55.0
+reportlab==5.1.3
