@@ -6,6 +6,7 @@ from app.database.base import Base
 from app.modules.events import models
 from app.config.env import settings
 from sqlalchemy import create_engine, pool
+from app.modules.admins import models as admin_models
 
 
 # this is the Alembic Config object, which provides
