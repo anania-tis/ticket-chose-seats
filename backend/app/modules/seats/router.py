@@ -58,3 +58,30 @@ def block_seat(
         "seat_id": result.id,
         "status": result.status
     }
+
+@router.patch("/{seat_id}/unblock")
+def unblock_seat(
+    seat_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin)
+):
+    result = controller.unblock_seat(db, seat_id)
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Seat not found"
+        )
+
+    if result is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Only blocked seats can be unblocked"
+        )
+
+    return {
+        "message": "Seat unblocked successfully",
+        "seat_id": result.id,
+        "status": result.status
+    }
+    
