@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Reserva de bilhetes e assentos para eventos."
+    />
+    <title>Ticket Seating | Reserva de Assentos</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="js/app.js" defer></script>
+  </head>
+
+  <body>
+    <header class="header">
+      <div class="container">
+        <h1>Ticket Seating</h1>
+        <p>Escolhe o teu lugar. Vive o evento.</p>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="event-section">
+        <h2>Seleccionar evento</h2>
+
+        <label for="event-select">Evento</label>
+        <select id="event-select">
+          <option value="">A carregar eventos...</option>
+        </select>
+
+        <div id="event-details" class="event-details"></div>
+      </section>
+
+      <section class="seating-section">
+        <h2>Mapa de assentos</h2>
+
+        <div class="legend"
+     role="group"
+     aria-label="Legenda dos estados dos assentos">
+          <span><i class="seat free" aria-hidden="true"></i> Livre</span>
+          <span
+            ><i class="seat selected" aria-hidden="true"></i> Seleccionado</span
+          >
+          <span><i class="seat sold" aria-hidden="true"></i> Vendido</span>
+          <span><i class="seat blocked" aria-hidden="true"></i> Bloqueado</span>
+        </div>
+
+        <div id="seating-map"
+     role="group"
+     aria-label="Mapa de assentos do evento">
+          <p>Selecciona um evento para visualizar os assentos.</p>
+        </div>
+
+        <div id="availability-message" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="booking-section">
+        <h2>Os teus dados</h2>
+
+        <form id="booking-form">
+          <label for="buyer-name">Nome completo</label>
+          <input id="buyer-name" type="text" required maxlength="150" />
+
+          <label for="buyer-email">Email</label>
+          <input id="buyer-email" type="email" required />
+
+          <div id="selection-summary" role="status" aria-live="polite"></div>
+
+          <button id="booking-button" type="submit" disabled>
+            Reservar assentos
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Ticket Seating — Sistema de reserva de assentos</p>
+    </footer>
+  </body>
+</html>

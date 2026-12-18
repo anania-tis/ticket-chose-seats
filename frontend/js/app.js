@@ -1,0 +1,1095 @@
+
+const API_URL = "http://127.0.0.1:8000";
+
+// ========================================
+// ESTADO DA APLICAÇÃO
+// ========================================
+
+let seatSocket = null;
+let refreshInProgress = false;
+let refreshPending = false;
+let refreshPromise = null;
+let eventSelectionVersion = 0;
+
+let reconnectTimer = null;
+let reconnectAttempts = 0;
+
+const selectedSeats = new Map();
+
+let currentEvent = null;
+let currentSectors = [];
+
+const eventSelect = document.getElementById("event-select");
+const eventDetails = document.getElementById("event-details");
+const seatingMap = document.getElementById("seating-map");
+const availabilityMessage = document.getElementById("availability-message");
+const bookingForm = document.getElementById("booking-form");
+const bookingButton = document.getElementById("booking-button");
+const selectionSummary = document.getElementById("selection-summary");
+
+const confirmationSection = document.createElement("section");
+confirmationSection.id = "confirmation-section";
+confirmationSection.hidden = true;
+
+document.querySelector("main").appendChild(confirmationSection);
+
+
+// ========================================
+// FORMATAÇÃO
+// ========================================
+
+function formatPrice(priceCents) {
+    return new Intl.NumberFormat("pt-AO", {
+        style: "currency",
+        currency: "AOA"
+    }).format(priceCents / 100);
+}
+
+
+function formatDate(dateValue) {
+    return new Date(dateValue).toLocaleString("pt-AO", {
+        dateStyle: "long",
+        timeStyle: "short"
+    });
+}
+
+
+function showMessage(message, type = "info") {
+    availabilityMessage.textContent = message;
+    availabilityMessage.dataset.type = type;
+}
+
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+
+// ========================================
+// COMUNICAÇÃO COM A API
+// ========================================
+
+async function apiRequest(path, options = {}) {
+
+    const response = await fetch(`${API_URL}${path}`, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...options.headers
+        }
+    });
+
+    if (!response.ok) {
+
+        let detail = `Erro HTTP ${response.status}`;
+
+        try {
+            const body = await response.json();
+            detail = body.detail || detail;
+        } catch {
+            // Mantém a mensagem HTTP original.
+        }
+
+        const error = new Error(detail);
+        error.status = response.status;
+
+        throw error;
+    }
+
+    if (response.status === 204) {
+        return null;
+    }
+
+    return response.json();
+}
+
+
+// ========================================
+// CARREGAR EVENTOS
+// ========================================
+
+async function loadEvents() {
+
+    try {
+
+        const events = await apiRequest("/events/");
+
+        eventSelect.innerHTML =
+            '<option value="">Selecciona um evento</option>';
+
+        const upcomingEvents = events.filter(
+            event => new Date(event.starts_at) > new Date()
+        );
+
+        upcomingEvents.forEach(event => {
+
+            const option = document.createElement("option");
+
+            option.value = event.id;
+            option.textContent = event.name;
+
+            eventSelect.appendChild(option);
+        });
+
+        if (upcomingEvents.length === 0) {
+
+            eventSelect.innerHTML =
+                '<option value="">Não existem eventos futuros</option>';
+
+            return;
+        }
+
+        eventSelect.value = upcomingEvents[0].id;
+
+        await selectEvent(upcomingEvents[0].id);
+
+    } catch (error) {
+
+        eventSelect.innerHTML =
+            '<option value="">Erro ao carregar eventos</option>';
+
+        showMessage(
+            `Não foi possível carregar eventos: ${error.message}`,
+            "error"
+        );
+    }
+}
+
+
+// ========================================
+// WEBSOCKET - LIGAÇÃO DO CLIENTE
+// ========================================
+
+
+function connectEventSocket(eventId) {
+
+    // Cancela uma tentativa de reconexão anterior.
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
+
+    reconnectAttempts = 0;
+
+    // Fecha a ligação anterior.
+    if (seatSocket) {
+        const previousSocket = seatSocket;
+        seatSocket = null;
+        previousSocket.close();
+    }
+
+    openEventSocket(eventId, eventSelectionVersion);
+}
+
+
+function openEventSocket(eventId, selectionVersion) {
+
+    // Não tenta ligar se o utilizador já mudou de evento.
+    if (
+        !currentEvent ||
+        Number(currentEvent.id) !== Number(eventId) ||
+        selectionVersion !== eventSelectionVersion
+    ) {
+        return;
+    }
+
+    const apiUrl = new URL(API_URL);
+
+    const protocol = apiUrl.protocol === "https:"
+        ? "wss:"
+        : "ws:";
+
+    const socketUrl =
+        `${protocol}//${apiUrl.host}/ws/events/${eventId}`;
+
+    const isReconnection = reconnectAttempts > 0;
+
+    console.log("CLIENTE: a ligar ao WebSocket:", socketUrl);
+
+    const socket = new WebSocket(socketUrl);
+
+    seatSocket = socket;
+
+    socket.onopen = async () => {
+
+        if (seatSocket !== socket) return;
+
+        console.log(`CLIENTE LIGADO AO EVENTO ${eventId}`);
+
+        reconnectAttempts = 0;
+
+        // Depois de recuperar a ligação, consulta a API.
+        // Assim recupera eventuais notificações perdidas.
+        if (isReconnection) {
+
+            console.log(
+                "CLIENTE: ligação recuperada. A sincronizar assentos..."
+            );
+
+            await refreshSeatMap();
+        }
+    };
+
+
+    socket.onmessage = async (event) => {
+
+        if (seatSocket !== socket) return;
+
+        try {
+
+            const message = JSON.parse(event.data);
+
+            console.log(
+                "CLIENTE RECEBEU NOTIFICAÇÃO:",
+                message
+            );
+
+            if (
+                message.type === "seats_updated" &&
+                Number(message.event_id) === Number(eventId) &&
+                currentEvent &&
+                Number(currentEvent.id) === Number(eventId)
+            ) {
+
+                console.log(
+                    "CLIENTE: a actualizar o mapa de assentos..."
+                );
+
+                await refreshSeatMap();
+            }
+
+        } catch (error) {
+
+            console.error(
+                "Erro ao processar mensagem WebSocket:",
+                error
+            );
+        }
+    };
+
+
+    socket.onerror = (error) => {
+
+        if (seatSocket !== socket) return;
+
+        console.error(
+            "ERRO NO WEBSOCKET DO CLIENTE:",
+            error
+        );
+    };
+
+
+    socket.onclose = () => {
+
+        console.log(
+            `WEBSOCKET DESCONECTADO DO EVENTO ${eventId}`
+        );
+
+        if (seatSocket !== socket) return;
+
+        seatSocket = null;
+
+        // Confirma que o cliente continua no mesmo evento.
+        if (
+            !currentEvent ||
+            Number(currentEvent.id) !== Number(eventId) ||
+            selectionVersion !== eventSelectionVersion
+        ) {
+            return;
+        }
+
+        // Backoff exponencial: 1, 2, 4, 8, 16 e até 30 segundos.
+        const delay = Math.min(
+            1000 * Math.pow(2, reconnectAttempts),
+            30000
+        );
+
+        reconnectAttempts++;
+
+        console.log(
+            `CLIENTE: nova tentativa em ${delay / 1000} segundos.`
+        );
+
+        reconnectTimer = setTimeout(() => {
+
+            reconnectTimer = null;
+
+            if (
+                !seatSocket &&
+                currentEvent &&
+                Number(currentEvent.id) === Number(eventId) &&
+                selectionVersion === eventSelectionVersion
+            ) {
+
+                openEventSocket(eventId, selectionVersion);
+            }
+
+        }, delay);
+    };
+}
+
+
+// ========================================
+// RECUPERAR A PÁGINA APÓS BFCache
+// ========================================
+async function handlePageShow(event) {
+    if (!event.persisted || !currentEvent) {
+        return;
+    }
+
+    const eventId = currentEvent.id;
+
+    console.log("CLIENTE: página recuperada da BFCache.");
+    console.log(`CLIENTE: a restabelecer ligação ao evento ${eventId}...`);
+
+    // Descarta a ligação anterior e abre uma nova.
+    connectEventSocket(eventId);
+
+    // Obtém o estado actual dos assentos através da API.
+    console.log("CLIENTE: a sincronizar assentos...");
+    await refreshSeatMap();
+}
+
+
+
+// ========================================
+// SELECCIONAR EVENTO
+// ========================================
+
+async function selectEvent(eventId) {
+
+    const selectionVersion = ++eventSelectionVersion;
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
+
+reconnectAttempts = 0;
+
+    // Fecha a ligação do evento anterior.
+    if (seatSocket) {
+
+        const previousSocket = seatSocket;
+
+        seatSocket = null;
+
+        previousSocket.close();
+    }
+
+    selectedSeats.clear();
+
+    currentEvent = null;
+    currentSectors = [];
+
+    confirmationSection.hidden = true;
+
+    updateSelectionSummary();
+
+    if (!eventId) {
+
+        eventDetails.innerHTML = "";
+
+        seatingMap.innerHTML =
+            "<p>Selecciona um evento para visualizar os assentos.</p>";
+
+        return;
+    }
+
+    try {
+
+        showMessage("A carregar evento...");
+
+        const eventData = await apiRequest(
+            `/events/${eventId}`
+        );
+
+        // Impede respostas atrasadas de substituírem
+        // o evento que o utilizador acabou de seleccionar.
+        if (selectionVersion !== eventSelectionVersion) {
+            return;
+        }
+
+        currentEvent = eventData;
+
+        eventDetails.innerHTML = `
+            <h3>${escapeHTML(currentEvent.name)}</h3>
+
+            <p>
+                <strong>Local:</strong>
+                ${escapeHTML(currentEvent.venue)}
+            </p>
+
+            <p>
+                <strong>Data:</strong>
+                ${formatDate(currentEvent.starts_at)}
+            </p>
+
+            <p>
+                ${escapeHTML(currentEvent.description || "")}
+            </p>
+        `;
+
+        currentSectors = await apiRequest(
+            `/sectors/event/${eventId}`
+        );
+
+        if (selectionVersion !== eventSelectionVersion) {
+            return;
+        }
+
+        // Liga o cliente ao WebSocket do evento.
+        connectEventSocket(eventId);
+
+        // Carrega os estados actuais directamente da API.
+        await refreshSeatMap();
+
+        updateSelectionSummary();
+
+        console.log(
+            `CLIENTE: evento ${eventId} carregado.`
+        );
+
+    } catch (error) {
+
+        if (selectionVersion !== eventSelectionVersion) {
+            return;
+        }
+
+        showMessage(
+            `Erro ao carregar o evento: ${error.message}`,
+            "error"
+        );
+    }
+}
+
+
+// ========================================
+// ACTUALIZAR MAPA DE ASSENTOS
+// ========================================
+
+async function refreshSeatMap() {
+
+    if (!currentEvent) {
+        return false;
+    }
+
+    // Se já existe uma actualização em curso,
+    // marca que será necessária outra consulta.
+    if (refreshInProgress) {
+
+        refreshPending = true;
+
+        await refreshPromise;
+
+        return true;
+    }
+
+    refreshInProgress = true;
+
+    refreshPromise = (async () => {
+
+        let success = true;
+
+        try {
+
+            do {
+
+                refreshPending = false;
+
+                const eventId = currentEvent?.id;
+
+                if (!eventId) {
+                    return false;
+                }
+
+                const updatedSectors = [];
+
+                // Consulta o estado actual de cada sector.
+                for (const sector of currentSectors) {
+
+                    const seatData = await apiRequest(
+                        `/seats/sector/${sector.id}`
+                    );
+
+                    // Se o evento mudou durante a consulta,
+                    // não utiliza os dados antigos.
+                    if (
+                        !currentEvent ||
+                        Number(currentEvent.id) !== Number(eventId)
+                    ) {
+                        return false;
+                    }
+
+                    updatedSectors.push({
+                        ...sector,
+                        rows: seatData.rows
+                    });
+                }
+
+                const unavailableSeats = [];
+
+                // Remove da selecção os assentos que
+                // já não estão livres.
+                for (const sector of updatedSectors) {
+
+                    for (const row of sector.rows || []) {
+
+                        for (const seat of row.seats || []) {
+
+                            const selected = selectedSeats.get(seat.id);
+
+                            if (
+                                selected &&
+                                seat.status !== "FREE"
+                            ) {
+
+                                unavailableSeats.push(
+                                    `${row.row}${String(seat.number).padStart(2, "0")}`
+                                );
+
+                                selectedSeats.delete(seat.id);
+                            }
+                        }
+                    }
+                }
+
+                // Guarda os dados actualizados.
+                currentSectors = updatedSectors;
+
+                // Desenha novamente o mapa.
+                renderSeatMap();
+
+                updateSelectionSummary();
+
+                if (unavailableSeats.length > 0) {
+
+                    showMessage(
+                        `O(s) assento(s) ${unavailableSeats.join(", ")} deixou/deixaram de estar disponível(eis). A selecção foi actualizada.`,
+                        "warning"
+                    );
+                }
+
+                // Se chegou outra notificação durante
+                // a consulta, repete a actualização.
+            } while (refreshPending);
+
+            return success;
+
+        } catch (error) {
+
+            console.error(
+                "Erro ao actualizar mapa:",
+                error
+            );
+
+            showMessage(
+                `Erro ao actualizar o mapa: ${error.message}`,
+                "error"
+            );
+
+            return false;
+
+        } finally {
+
+            refreshInProgress = false;
+            refreshPromise = null;
+        }
+
+    })();
+
+    return await refreshPromise;
+}
+
+
+// ========================================
+// DESENHAR MAPA DE ASSENTOS
+// ========================================
+
+function renderSeatMap() {
+
+    seatingMap.innerHTML = "";
+
+    if (currentSectors.length === 0) {
+
+        seatingMap.innerHTML =
+            "<p>Este evento ainda não tem sectores.</p>";
+
+        return;
+    }
+
+    currentSectors.forEach(sector => {
+
+        const sectorElement = document.createElement("div");
+
+        sectorElement.className = "sector";
+
+        const heading = document.createElement("h3");
+
+        heading.textContent =
+            `${sector.name} — ${formatPrice(sector.price_cents)}`;
+
+        sectorElement.appendChild(heading);
+
+        if (!sector.rows || sector.rows.length === 0) {
+
+            const emptyMessage = document.createElement("p");
+
+            emptyMessage.textContent =
+                "Não existem assentos neste sector.";
+
+            sectorElement.appendChild(emptyMessage);
+        }
+
+        (sector.rows || []).forEach(row => {
+
+            const rowElement = document.createElement("div");
+
+            rowElement.className = "seat-row";
+
+            const rowLabel = document.createElement("span");
+
+            rowLabel.className = "row-label";
+            rowLabel.textContent = row.row;
+
+            rowElement.appendChild(rowLabel);
+
+            (row.seats || []).forEach(seat => {
+
+                const button = document.createElement("button");
+
+                const isSelected = selectedSeats.has(seat.id);
+
+                const isAvailable = seat.status === "FREE";
+
+                let statusLabel = "indisponível";
+
+                if (isSelected) {
+
+                    statusLabel = "seleccionado";
+
+                } else if (seat.status === "FREE") {
+
+                    statusLabel = "livre";
+
+                } else if (seat.status === "SOLD") {
+
+                    statusLabel = "vendido";
+
+                } else if (seat.status === "BLOCKED") {
+
+                    statusLabel = "bloqueado";
+                }
+
+                button.type = "button";
+
+                button.className =
+                    `seat-button ${getSeatClass(seat.status, isSelected)}`;
+
+                button.textContent = seat.number;
+
+                button.setAttribute(
+                    "aria-label",
+                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`
+                );
+
+                button.setAttribute(
+                    "aria-pressed",
+                    String(isSelected)
+                );
+
+                button.title =
+                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`;
+
+                // BLOCKED e SOLD nunca podem ser seleccionados.
+                button.disabled = !isAvailable && !isSelected;
+
+                if (isAvailable || isSelected) {
+
+                    button.addEventListener("click", () => {
+
+                        toggleSeat(
+                            seat,
+                            row.row,
+                            sector
+                        );
+                    });
+                }
+
+                rowElement.appendChild(button);
+            });
+
+            sectorElement.appendChild(rowElement);
+        });
+
+        seatingMap.appendChild(sectorElement);
+    });
+}
+
+
+// ========================================
+// CLASSE VISUAL DOS ASSENTOS
+// ========================================
+
+function getSeatClass(status, isSelected) {
+
+    if (isSelected) return "selected";
+
+    if (status === "FREE") return "free";
+
+    if (status === "SOLD") return "sold";
+
+    if (status === "BLOCKED") return "blocked";
+
+    return "blocked";
+}
+
+
+// ========================================
+// SELECCIONAR / DESSELECCIONAR ASSENTOS
+// ========================================
+
+function toggleSeat(seat, row, sector) {
+
+    if (seat.status !== "FREE" && !selectedSeats.has(seat.id)) {
+        return;
+    }
+
+    if (selectedSeats.has(seat.id)) {
+
+        selectedSeats.delete(seat.id);
+
+    } else {
+
+        selectedSeats.set(seat.id, {
+
+            id: seat.id,
+            number: seat.number,
+            row,
+            sectorId: sector.id,
+            sectorName: sector.name,
+            priceCents: sector.price_cents
+        });
+    }
+
+    renderSeatMap();
+
+    updateSelectionSummary();
+
+    showMessage("");
+}
+
+
+// ========================================
+// RESUMO DA SELECÇÃO
+// ========================================
+
+function updateSelectionSummary() {
+
+    const seats = [...selectedSeats.values()];
+
+    const total = seats.reduce(
+        (sum, seat) => sum + seat.priceCents,
+        0
+    );
+
+    selectionSummary.textContent = seats.length === 0
+
+        ? "Nenhum assento seleccionado."
+
+        : `${seats.length} assento(s) seleccionado(s) — Total: ${formatPrice(total)}`;
+
+    bookingButton.disabled =
+        seats.length === 0 || !currentEvent;
+}
+
+
+// ========================================
+// RESERVAR ASSENTOS
+// ========================================
+
+async function submitBooking(event) {
+
+    event.preventDefault();
+
+    if (!currentEvent || selectedSeats.size === 0) {
+
+        showMessage(
+            "Selecciona pelo menos um assento.",
+            "warning"
+        );
+
+        return;
+    }
+
+    const selectedSeatIds = [...selectedSeats.keys()];
+
+    const eventId = currentEvent.id;
+
+    const buyerName =
+        document.getElementById("buyer-name").value.trim();
+
+    const buyerEmail =
+        document.getElementById("buyer-email").value.trim();
+
+    bookingButton.disabled = true;
+
+    bookingButton.textContent =
+        "A verificar disponibilidade...";
+
+    try {
+
+        // Consulta novamente o estado real dos assentos.
+        const mapUpdated = await refreshSeatMap();
+
+        if (!mapUpdated) {
+
+            showMessage(
+                "Não foi possível confirmar a disponibilidade. Tenta novamente.",
+                "error"
+            );
+
+            return;
+        }
+
+        // Verifica se algum assento seleccionado foi
+        // bloqueado ou vendido entretanto.
+        const unavailableSeats = selectedSeatIds.filter(
+            seatId => !selectedSeats.has(seatId)
+        );
+
+        if (
+            unavailableSeats.length > 0 ||
+            selectedSeats.size !== selectedSeatIds.length
+        ) {
+
+            showMessage(
+                "Um ou mais assentos foram bloqueados ou vendidos entretanto. O mapa foi actualizado. Selecciona outros assentos.",
+                "warning"
+            );
+
+            return;
+        }
+
+        if (
+            !currentEvent ||
+            Number(currentEvent.id) !== Number(eventId)
+        ) {
+
+            showMessage(
+                "O evento seleccionado mudou. Confirma a tua selecção.",
+                "warning"
+            );
+
+            return;
+        }
+
+        const seats = [...selectedSeats.values()];
+
+        bookingButton.textContent =
+            "A processar reserva...";
+
+        const result = await apiRequest("/orders/", {
+
+            method: "POST",
+
+            body: JSON.stringify({
+
+                event_id: eventId,
+
+                seat_ids: seats.map(seat => seat.id),
+
+                buyer_name: buyerName,
+
+                buyer_email: buyerEmail
+            })
+        });
+
+        selectedSeats.clear();
+
+        updateSelectionSummary();
+
+        renderConfirmation(result);
+
+        bookingForm.reset();
+
+        await refreshSeatMap();
+
+        showMessage(
+            "Reserva efectuada com sucesso!",
+            "success"
+        );
+
+    } catch (error) {
+
+        if (error.status === 409) {
+
+            showMessage(
+                `${error.message} O mapa será actualizado. Selecciona outros assentos.`,
+                "warning"
+            );
+
+            selectedSeats.clear();
+
+            await refreshSeatMap();
+
+        } else {
+
+            showMessage(
+                `Não foi possível concluir a reserva: ${error.message}`,
+                "error"
+            );
+        }
+
+    } finally {
+
+        bookingButton.textContent =
+            "Reservar assentos";
+
+        updateSelectionSummary();
+    }
+}
+
+
+// ========================================
+// CONFIRMAÇÃO DA RESERVA
+// ========================================
+
+function renderConfirmation(result) {
+
+    const order = result.order;
+
+    const tickets = result.tickets || [];
+
+    confirmationSection.hidden = false;
+
+    confirmationSection.innerHTML = `
+        <h2>Reserva confirmada!</h2>
+
+        <p>
+            <strong>Código da reserva:</strong>
+            ${escapeHTML(order.code)}
+        </p>
+
+        <p>
+            <strong>Comprador:</strong>
+            ${escapeHTML(order.buyer_name)}
+        </p>
+
+        <p>
+            <strong>Email:</strong>
+            ${escapeHTML(order.buyer_email)}
+        </p>
+
+        <p>
+            <strong>Total:</strong>
+            ${formatPrice(order.total_cents)}
+        </p>
+
+        <h3>Os teus bilhetes</h3>
+
+        <div id="ticket-list"></div>
+    `;
+
+    const ticketList =
+        confirmationSection.querySelector("#ticket-list");
+
+    const downloadAll = document.createElement("a");
+
+    downloadAll.href =
+        `${API_URL}/tickets/orders/${encodeURIComponent(order.code)}/pdf?email=${encodeURIComponent(order.buyer_email)}`;
+
+    downloadAll.textContent =
+        "Descarregar todos os bilhetes (PDF)";
+
+    downloadAll.className = "download-button";
+
+    ticketList.appendChild(downloadAll);
+
+    tickets.forEach(ticket => {
+
+        const ticketElement = document.createElement("article");
+
+        ticketElement.className = "ticket-confirmation";
+
+        const title = document.createElement("h4");
+
+        title.textContent =
+            `${ticket.sector} — Fila ${ticket.row}, assento ${ticket.seat_number}`;
+
+        const code = document.createElement("p");
+
+        code.textContent =
+            `Código: ${ticket.code}`;
+
+        const price = document.createElement("p");
+
+        price.textContent =
+            `Preço: ${formatPrice(ticket.price_cents)}`;
+
+        ticketElement.append(title, code, price);
+
+        if (ticket.qr_code) {
+
+            const qr = document.createElement("img");
+
+            qr.src = ticket.qr_code;
+
+            qr.alt =
+                `QR Code do bilhete ${ticket.code}`;
+
+            qr.width = 180;
+            qr.height = 180;
+
+            ticketElement.appendChild(qr);
+        }
+
+        const downloadOne = document.createElement("a");
+
+        downloadOne.href =
+            `${API_URL}/tickets/orders/${encodeURIComponent(order.code)}/${encodeURIComponent(ticket.id)}/pdf?email=${encodeURIComponent(order.buyer_email)}`;
+
+        downloadOne.textContent =
+            "Descarregar este bilhete (PDF)";
+
+        downloadOne.className = "download-button";
+
+        ticketElement.appendChild(downloadOne);
+
+        ticketList.appendChild(ticketElement);
+    });
+
+    confirmationSection.scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+
+// ========================================
+// EVENT LISTENERS
+// ========================================
+
+eventSelect.addEventListener("change", event => {
+
+    selectEvent(event.target.value);
+});
+
+
+bookingForm.addEventListener(
+    "submit",
+    submitBooking
+);
+
+window.addEventListener("pageshow", handlePageShow);
+
+
+// ========================================
+// INICIAR A APLICAÇÃO
+// ========================================
+
+loadEvents();

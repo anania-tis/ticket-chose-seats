@@ -75,6 +75,12 @@ def delete_event(
             detail="Event not found"
         )
 
+    if event is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete event because it has associated orders."
+        )
+
     return {
         "message": "Event deleted successfully",
         "event": {

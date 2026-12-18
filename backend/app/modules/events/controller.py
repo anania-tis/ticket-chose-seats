@@ -1,5 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy import select
+from app.modules.orders.models import Order
 
 from app.modules.events.models import Event
 from app.modules.events.schemas import EventCreate, EventUpdate
@@ -52,9 +54,19 @@ def update_event(db: Session, event_id: int, event_data: EventUpdate):
 
 def delete_event(db: Session, event_id: int):
     event = db.get(Event, event_id)
+
     if event is None:
         return None
-    
+
+    order_exists = db.scalar(
+        select(Order.id)
+        .where(Order.event_id == event_id)
+        .limit(1)
+    )
+
+    if order_exists is not None:
+        return False
+
     db.delete(event)
     db.commit()
 
