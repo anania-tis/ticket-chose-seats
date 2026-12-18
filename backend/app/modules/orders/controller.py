@@ -17,6 +17,7 @@ from app.modules.seats.models import Seat
 from app.modules.orders.models import Order
 from app.modules.tickets.models import Ticket
 
+from app.modules.outbox.service import record_seat_update
 
 class OrderError(Exception):
     pass
@@ -145,13 +146,19 @@ def create_order(db: Session, order_data):
             seat.status = "SOLD"
 
             ticket = Ticket(
-                code=str(uuid.uuid4()).upper(),
+            code=str(uuid.uuid4()).upper(),
                 order_id=order.id,
                 seat_id=seat.id,
                 price_cents=sector.price_cents
             )
 
             db.add(ticket)
+
+        record_seat_update(
+            db,
+            event_id=event.id,
+            seat_ids=[seat.id for seat, sector in seat_rows]
+        )
 
         db.commit()
         db.refresh(order)

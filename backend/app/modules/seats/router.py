@@ -1,18 +1,28 @@
+
+import json
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.modules.seats import controller
 from app.modules.seats.schemas import SectorSeatsResponse
+from app.modules.sectors.models import Sector
 
 from app.core.dependencies import get_current_admin
+from app.core.redis import redis_client
 from app.modules.admins.models import Admin
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/seats",
     tags=["Seats"]
 )
+
 
 
 @router.get(
@@ -32,6 +42,7 @@ def get_seats_by_sector(
         )
 
     return result
+
 
 @router.patch("/{seat_id}/block")
 def block_seat(
@@ -53,11 +64,20 @@ def block_seat(
             detail="Sold seats cannot be blocked"
         )
 
+    event_id = db.scalar(
+        select(Sector.event_id).where(
+            Sector.id == result.sector_id
+        )
+    )
+
+    
+
     return {
         "message": "Seat blocked successfully",
         "seat_id": result.id,
         "status": result.status
     }
+
 
 @router.patch("/{seat_id}/unblock")
 def unblock_seat(
@@ -79,9 +99,16 @@ def unblock_seat(
             detail="Only blocked seats can be unblocked"
         )
 
+    event_id = db.scalar(
+        select(Sector.event_id).where(
+            Sector.id == result.sector_id
+        )
+    )
+
+    
+
     return {
         "message": "Seat unblocked successfully",
         "seat_id": result.id,
         "status": result.status
     }
-    

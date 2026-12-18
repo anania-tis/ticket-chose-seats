@@ -4,20 +4,28 @@ from sqlalchemy.orm import Session
 from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
 
+from app.modules.outbox.service import record_seat_update
+
 
 def get_seats_by_sector(db: Session, sector_id: int):
+
     sector = db.get(Sector, sector_id)
 
     if sector is None:
         return None
 
     statement = (
-        select(Seat)
+        select(
+            Seat.id,
+            Seat.row,
+            Seat.number,
+            Seat.status
+        )
         .where(Seat.sector_id == sector_id)
         .order_by(Seat.row, Seat.number)
     )
 
-    seats = db.scalars(statement).all()
+    seats = db.execute(statement).all()
 
     rows = {}
 
@@ -31,6 +39,8 @@ def get_seats_by_sector(db: Session, sector_id: int):
             "status": seat.status
         })
 
+
+
     return {
         "sector_id": sector_id,
         "rows": [
@@ -41,6 +51,7 @@ def get_seats_by_sector(db: Session, sector_id: int):
             for row, row_seats in rows.items()
         ]
     }
+
 
 def block_seat(db: Session, seat_id: int):
     try:
@@ -61,6 +72,18 @@ def block_seat(db: Session, seat_id: int):
             return False
 
         seat.status = "BLOCKED"
+
+        event_id = db.scalar(
+            select(Sector.event_id).where(
+                Sector.id == seat.sector_id
+            )
+        )
+
+        record_seat_update(
+            db,
+            event_id=event_id,
+            seat_ids=[seat.id]
+        )
 
         db.commit()
         db.refresh(seat)
@@ -91,6 +114,18 @@ def unblock_seat(db: Session, seat_id: int):
 
         seat.status = "FREE"
 
+        event_id = db.scalar(
+            select(Sector.event_id).where(
+                Sector.id == seat.sector_id
+            )
+        )
+
+        record_seat_update(
+            db,
+            event_id=event_id,
+            seat_ids=[seat.id]
+        )
+
         db.commit()
         db.refresh(seat)
 
@@ -99,4 +134,3 @@ def unblock_seat(db: Session, seat_id: int):
     except Exception:
         db.rollback()
         raise
-    

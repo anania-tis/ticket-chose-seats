@@ -1,7 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+
+import json
+import logging
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query
+)
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
+from app.core.redis import redis_client
 from app.modules.orders import controller
 from app.modules.orders.schemas import (
     OrderCreate,
@@ -10,6 +20,7 @@ from app.modules.orders.schemas import (
 )
 
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/orders",
@@ -27,7 +38,10 @@ def create_order(
     db: Session = Depends(get_db)
 ):
     try:
-        return controller.create_order(db, order_data)
+        result = controller.create_order(db, order_data)
+
+        
+        return result
 
     except controller.EventNotFoundError as error:
         raise HTTPException(
@@ -52,6 +66,7 @@ def create_order(
             status_code=409,
             detail=str(error)
         )
+
 
 @router.get(
     "/{order_code}",
