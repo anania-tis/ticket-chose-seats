@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
 
+from app.modules.outbox.service import record_seat_update
 
 
 def get_seats_by_sector(db: Session, sector_id: int):
@@ -72,6 +73,18 @@ def block_seat(db: Session, seat_id: int):
 
         seat.status = "BLOCKED"
 
+        event_id = db.scalar(
+            select(Sector.event_id).where(
+                Sector.id == seat.sector_id
+            )
+        )
+
+        record_seat_update(
+            db,
+            event_id=event_id,
+            seat_ids=[seat.id]
+        )
+
         db.commit()
         db.refresh(seat)
 
@@ -100,6 +113,18 @@ def unblock_seat(db: Session, seat_id: int):
             return False
 
         seat.status = "FREE"
+
+        event_id = db.scalar(
+            select(Sector.event_id).where(
+                Sector.id == seat.sector_id
+            )
+        )
+
+        record_seat_update(
+            db,
+            event_id=event_id,
+            seat_ids=[seat.id]
+        )
 
         db.commit()
         db.refresh(seat)

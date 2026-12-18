@@ -2,7 +2,7 @@
 import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,22 +23,6 @@ router = APIRouter(
     tags=["Seats"]
 )
 
-
-async def publish_seat_update(event_id: int, seat_ids: list[int]):
-    message = {
-        "type": "seats_updated",
-        "event_id": event_id,
-        "seat_ids": seat_ids
-    }
-
-    try:
-        await redis_client.publish(
-            f"event:{event_id}:seats",
-            json.dumps(message)
-        )
-
-    except Exception:
-        logger.exception("Erro ao publicar actualização dos assentos")
 
 
 @router.get(
@@ -63,7 +47,6 @@ def get_seats_by_sector(
 @router.patch("/{seat_id}/block")
 def block_seat(
     seat_id: int,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: Admin = Depends(get_current_admin)
 ):
@@ -87,11 +70,7 @@ def block_seat(
         )
     )
 
-    background_tasks.add_task(
-        publish_seat_update,
-        event_id,
-        [result.id]
-    )
+    
 
     return {
         "message": "Seat blocked successfully",
@@ -103,7 +82,6 @@ def block_seat(
 @router.patch("/{seat_id}/unblock")
 def unblock_seat(
     seat_id: int,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: Admin = Depends(get_current_admin)
 ):
@@ -127,11 +105,7 @@ def unblock_seat(
         )
     )
 
-    background_tasks.add_task(
-        publish_seat_update,
-        event_id,
-        [result.id]
-    )
+    
 
     return {
         "message": "Seat unblocked successfully",

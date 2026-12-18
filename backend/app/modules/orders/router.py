@@ -4,7 +4,6 @@ import logging
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     HTTPException,
     Query
@@ -29,28 +28,6 @@ router = APIRouter(
 )
 
 
-async def publish_seat_update(event_id: int, seat_ids: list[int]):
-    message = {
-        "type": "seats_updated",
-        "event_id": event_id,
-        "seat_ids": seat_ids
-    }
-
-    try:
-        await redis_client.publish(
-            f"event:{event_id}:seats",
-            json.dumps(message)
-        )
-
-        logger.info(
-            "Notificação publicada para o evento %s",
-            event_id
-        )
-
-    except Exception:
-        logger.exception("Falha ao publicar notificação Redis")
-
-
 @router.post(
     "/",
     response_model=OrderConfirmationResponse,
@@ -58,18 +35,12 @@ async def publish_seat_update(event_id: int, seat_ids: list[int]):
 )
 def create_order(
     order_data: OrderCreate,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     try:
         result = controller.create_order(db, order_data)
 
-        background_tasks.add_task(
-            publish_seat_update,
-            order_data.event_id,
-            order_data.seat_ids
-        )
-
+        
         return result
 
     except controller.EventNotFoundError as error:

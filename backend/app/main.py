@@ -18,21 +18,26 @@ from app.core.redis import redis_client
 
 from app.modules.seats.websocket import router as websocket_router
 
+import logging
+from redis.exceptions import RedisError
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    # Startup: verificar a ligação ao Redis
-    await redis_client.ping()
+    try:
+        await redis_client.ping()
+        logger.info("Redis conectado com sucesso.")
 
-    print("Redis conectado com sucesso!")
+    except RedisError:
+        logger.warning(
+            "Redis indisponível. A API continuará a funcionar sem Redis."
+        )
 
     yield
 
-    # Shutdown: fechar a ligação ao Redis
     await redis_client.aclose()
-
-    print("Ligação Redis encerrada!")
 
 
 app = FastAPI(lifespan=lifespan)
