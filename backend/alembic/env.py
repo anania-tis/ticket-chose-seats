@@ -4,10 +4,15 @@ from alembic import context
 
 from app.database.base import Base
 from app.modules.events import models
+from app.modules.sectors import models as sector_models
+from app.modules.seats import models as seat_models
+from app.modules.orders.models import Order
+from app.modules.tickets.models import Ticket
 from app.config.env import settings
 from sqlalchemy import create_engine, pool
 from app.modules.admins import models as admin_models
 
+from app.modules.outbox.models import OutboxEvent
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
