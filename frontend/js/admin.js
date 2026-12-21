@@ -1,3 +1,4 @@
+
 const API_URL = "http://127.0.0.1:8000";
 
 const loginSection = document.getElementById("login-section");
@@ -25,6 +26,12 @@ let adminSocket = null;
 let activeSectorId = null;
 let activeSectorName = null;
 let activeEventId = null;
+
+// Controlo da reconexão WebSocket
+let reconnectTimer = null;
+let reconnectAttempts = 0;
+
+const MAX_RECONNECT_DELAY = 30000;
 
 
 // ========================================
@@ -379,15 +386,15 @@ async function loadSectorSeats(sectorId, sectorName) {
                             sectorMessage.dataset.type = "success";
 
                             // A actualização também chegará pelo WebSocket.
-                            // Esta chamada garante uma actualização imediata
-                            // para o próprio administrador.
+                            // Esta chamada actualiza imediatamente
+                            // o próprio administrador.
                             await loadSectorSeats(sectorId, sectorName);
 
                         } catch (error) {
                             sectorMessage.textContent = error.message;
                             sectorMessage.dataset.type = "error";
 
-                            // Actualiza o mapa para obter o estado real da base de dados.
+                            // Actualiza o mapa para obter o estado real.
                             await loadSectorSeats(sectorId, sectorName);
                         }
                     });
@@ -413,25 +420,117 @@ async function loadSectorSeats(sectorId, sectorName) {
 // WEBSOCKET — ACTUALIZAÇÕES EM TEMPO REAL
 // ========================================
 
-function connectAdminWebSocket(eventId) {
-    if (adminSocket) {
-        adminSocket.close();
-        adminSocket = null;
+function clearReconnectTimer() {
+    if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
     }
+}
+
+
+function closeAdminWebSocket() {
+    clearReconnectTimer();
+
+    if (adminSocket) {
+        const socket = adminSocket;
+
+        // Retira a referência antes de fechar.
+        // O onclose desta ligação não iniciará reconexão.
+        adminSocket = null;
+
+        socket.close();
+    }
+}
+
+
+function scheduleAdminReconnect(eventId) {
+    if (
+        !activeEventId ||
+        activeEventId !== String(eventId) ||
+        reconnectTimer !== null
+    ) {
+        return;
+    }
+
+    const exponentialDelay = Math.min(
+        1000 * (2 ** reconnectAttempts),
+        MAX_RECONNECT_DELAY
+    );
+
+    // Jitter: pequena variação aleatória.
+    const jitter = Math.random() * 1000;
+
+    const delay = exponentialDelay + jitter;
+
+    reconnectAttempts++;
+
+    console.log(
+        `Nova tentativa WebSocket em ${(delay / 1000).toFixed(1)} segundos.`
+    );
+
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+
+        if (activeEventId === String(eventId)) {
+            connectAdminWebSocket(eventId, true);
+        }
+    }, delay);
+}
+
+
+function connectAdminWebSocket(eventId, isReconnect = false) {
+    if (!eventId || !accessToken) {
+        return;
+    }
+
+    clearReconnectTimer();
+
+    if (!isReconnect) {
+        reconnectAttempts = 0;
+    }
+
+    closeAdminWebSocket();
 
     activeEventId = String(eventId);
 
-    adminSocket = new WebSocket(
+    const socket = new WebSocket(
         `ws://127.0.0.1:8000/ws/events/${eventId}`
     );
 
-    adminSocket.onopen = () => {
+    adminSocket = socket;
+
+    socket.onopen = () => {
+        if (adminSocket !== socket) {
+            return;
+        }
+
+        reconnectAttempts = 0;
+
         console.log(
             `Admin ligado ao evento ${eventId}`
         );
+
+        // Sincroniza o mapa após a ligação ou reconexão.
+        if (activeSectorId !== null) {
+            loadSectorSeats(
+                activeSectorId,
+                activeSectorName
+            );
+        }
+
+        // Sincroniza as estatísticas.
+        if (
+            String(statisticsEventSelect.value) === activeEventId
+        ) {
+            loadEventStatistics(activeEventId);
+        }
     };
 
-    adminSocket.onmessage = (event) => {
+    socket.onmessage = (event) => {
+        if (adminSocket !== socket) {
+            return;
+        }
+
         try {
             const message = JSON.parse(event.data);
 
@@ -451,8 +550,6 @@ function connectAdminWebSocket(eventId) {
                     );
                 }
 
-                // Actualiza também as estatísticas se este
-                // for o evento actualmente seleccionado.
                 if (
                     String(statisticsEventSelect.value) === activeEventId
                 ) {
@@ -468,16 +565,54 @@ function connectAdminWebSocket(eventId) {
         }
     };
 
-    adminSocket.onclose = () => {
+    socket.onclose = () => {
+        if (adminSocket !== socket) {
+            return;
+        }
+
+        adminSocket = null;
+
         console.log(
             `Ligação WebSocket encerrada para o evento ${eventId}`
         );
+
+        scheduleAdminReconnect(eventId);
     };
 
-    adminSocket.onerror = (error) => {
-        console.error("Erro no WebSocket:", error);
+    socket.onerror = (error) => {
+        console.error(
+            "Erro no WebSocket:",
+            error
+        );
+
+        // O onclose será responsável pela reconexão.
     };
 }
+
+
+// ========================================
+// CICLO DE VIDA DA PÁGINA — BFCache
+// ========================================
+
+window.addEventListener("pagehide", () => {
+    closeAdminWebSocket();
+});
+
+
+window.addEventListener("pageshow", (event) => {
+    if (
+        event.persisted &&
+        activeEventId &&
+        accessToken &&
+        !dashboardSection.hidden
+    ) {
+        console.log(
+            "Página recuperada do BFCache. A restabelecer WebSocket..."
+        );
+
+        connectAdminWebSocket(activeEventId, true);
+    }
+});
 
 
 // ========================================
@@ -770,12 +905,10 @@ viewSectorEventSelect.addEventListener("change", () => {
     adminSeats.replaceChildren();
     adminSectors.replaceChildren();
 
-    if (adminSocket) {
-        adminSocket.close();
-        adminSocket = null;
-    }
+    closeAdminWebSocket();
 
     activeEventId = null;
+    reconnectAttempts = 0;
 
     if (!eventId) {
         return;
@@ -803,14 +936,12 @@ statisticsEventSelect.addEventListener("change", () => {
 logoutButton.addEventListener("click", () => {
     accessToken = null;
 
-    if (adminSocket) {
-        adminSocket.close();
-        adminSocket = null;
-    }
+    closeAdminWebSocket();
 
     activeEventId = null;
     activeSectorId = null;
     activeSectorName = null;
+    reconnectAttempts = 0;
 
     dashboardSection.hidden = true;
     loginSection.hidden = false;
