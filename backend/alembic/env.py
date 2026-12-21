@@ -12,6 +12,7 @@ from app.config.env import settings
 from sqlalchemy import create_engine, pool
 from app.modules.admins import models as admin_models
 
+from app.modules.outbox.models import OutboxEvent
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
