@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.database.base import Base
 from app.modules.events.models import Event
+from app.modules.events.controller import create_event, get_event_templates
+from app.modules.events.schemas import EventCreate
 from app.modules.outbox.models import OutboxEvent
 from app.modules.seats.controller import (
     block_event_seat,
@@ -14,6 +16,8 @@ from app.modules.seats.controller import (
     unblock_event_seat,
 )
 from app.modules.venues.models import EventSeat, Venue, VenueSeat, VenueSector
+from app.modules.venues.controller import create_template, get_templates
+from app.modules.venues.schemas import VenueTemplateCreate
 
 
 @compiles(BigInteger, "sqlite")
@@ -127,3 +131,55 @@ def test_template_seat_blocking_rejects_sold_and_wrong_event_seats(template_seat
     assert block_event_seat(db, first_event.id, first_seat.id) is False
     assert unblock_event_seat(db, first_event.id, first_seat.id) is False
     assert db.query(OutboxEvent).count() == 0
+
+
+def test_admin_template_configuration_creates_event_ready_sectors_and_prices(template_seat_db):
+    db, _events, _sector_id, _event_seats = template_seat_db
+    template_data = VenueTemplateCreate(
+        key="arena-configurada",
+        name="Arena Configurada",
+        category="basketball",
+        description="Template criado pelo painel",
+        map_type="basketball-arena",
+        sector_groups=[
+            {
+                "code_prefix": "L",
+                "name_prefix": "Anel inferior",
+                "tier": "lower",
+                "count": 2,
+                "row_count": 3,
+                "seats_per_row": 4,
+                "price_cents": 99000,
+            },
+            {
+                "code_prefix": "V",
+                "name_prefix": "VIP",
+                "tier": "vip",
+                "count": 1,
+                "row_count": 2,
+                "seats_per_row": 3,
+                "price_cents": 175000,
+            },
+        ],
+    )
+
+    venue = create_template(db, template_data)
+    template_summary = next(item for item in get_templates(db) if item["id"] == venue.id)
+    event_templates = get_event_templates(db)
+    event = create_event(db, EventCreate(
+        name="Jogo na Arena Configurada",
+        venue="Arena Configurada",
+        starts_at=datetime.now(timezone.utc),
+        template_key=venue.key,
+    ))
+
+    assert template_summary["sector_count"] == 3
+    assert template_summary["capacity"] == 30
+    assert [sector["price_cents"] for sector in template_summary["sectors"]] == [99000, 99000, 175000]
+    assert any(item["key"] == "arena-configurada" for item in event_templates)
+    assert event["venue_id"] == venue.id
+    assert db.query(EventSeat).filter(EventSeat.event_id == event["id"]).count() == 30
+    assert db.query(EventSeat).filter(
+        EventSeat.event_id == event["id"],
+        EventSeat.price_cents == 175000,
+    ).count() == 6

@@ -520,7 +520,7 @@ async function refreshSeatMap() {
                 // Consulta o estado actual de cada sector.
                 for (const sector of currentSectors) {
 
-                    const seatsPath = currentEvent.template_key && currentEvent.template_key !== "classic-seating"
+                    const seatsPath = currentEvent.venue_id
                         ? `/seats/event/${eventId}/sector/${sector.id}`
                         : `/seats/sector/${sector.id}`;
                     const seatData = await apiRequest(seatsPath);
@@ -749,7 +749,10 @@ function isBasketballEvent() {
     const eventText = [
         currentEvent?.name,
         currentEvent?.venue,
-        currentEvent?.description
+        currentEvent?.description,
+        currentEvent?.template_key,
+        currentEvent?.template_category,
+        currentEvent?.map_type,
     ].filter(Boolean).join(" ").toLocaleLowerCase();
 
     return /basquet|basket|nba|fedexforum|kassa event/.test(eventText);
@@ -757,10 +760,7 @@ function isBasketballEvent() {
 
 
 function usesInfrastructureTemplate() {
-    return Boolean(
-        currentEvent?.template_key &&
-        currentEvent.template_key !== "classic-seating"
-    ) || isBasketballEvent();
+    return Boolean(currentEvent?.venue_id) || isBasketballEvent();
 }
 
 
@@ -1070,7 +1070,21 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
     const svgScale = Math.min(canvasWidth / 1200, canvasHeight / 900);
     const seatScreenRadius = Math.min(7, 2.15 * arenaZoom);
     const seatRadius = seatScreenRadius / (svgScale * arenaZoom);
-    const tiers = { lower: [16, 245, 335, "#87a2e9"], middle: [16, 325, 425, "#708cdb"], upper: [16, 415, 515, "#5874c6"], vip: [8, 525, 600, "#344d99"] };
+    const tierLayouts = {
+        lower: [245, 335, "#87a2e9"],
+        middle: [325, 425, "#708cdb"],
+        upper: [415, 515, "#5874c6"],
+        vip: [525, 600, "#344d99"],
+    };
+    const tierCounts = currentSectors.reduce((counts, sector) => {
+        const tier = sector.tier || "lower";
+        counts[tier] = (counts[tier] || 0) + 1;
+        return counts;
+    }, {});
+    const tiers = Object.fromEntries(Object.entries(tierLayouts).map(([tier, layout]) => [
+        tier,
+        [tierCounts[tier] || 1, ...layout],
+    ]));
     const seen = { lower: 0, middle: 0, upper: 0, vip: 0 };
     const point = (radius, angle) => {
         const radians = angle * Math.PI / 180;
@@ -1183,7 +1197,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
 
 function renderTemplateMapV3() {
     const templateKey = currentEvent?.template_key || "basketball-arena";
-    const isBasketball = templateKey === "basketball-arena" || isBasketballEvent();
+    const isBasketball = currentEvent?.map_type?.includes("basketball") || templateKey === "basketball-arena" || isBasketballEvent();
     const focusedSector = currentSectors.find(
         sector => String(sector.id) === String(focusedSectorId)
     );

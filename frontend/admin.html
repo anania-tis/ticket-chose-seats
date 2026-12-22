@@ -54,6 +54,7 @@
                         <option value="classic-seating">A carregar templates...</option>
                     </select>
                     <small>O template define a infraestrutura que os utilizadores verão no mapa de assentos.</small>
+                    <button type="button" id="open-template-manager" class="button-secondary">Criar/configurar template</button>
 
                     <label for="event-description">Descrição</label>
                     <textarea id="event-description"></textarea>
@@ -73,6 +74,62 @@
 
                 <h3>Eventos registados</h3>
                 <div id="admin-events"></div>
+            </section>
+
+            <section id="template-management">
+                <h2>Templates de infraestrutura</h2>
+                <p class="template-intro">Cria uma infraestrutura reutilizável. Define grupos de sectores, filas, lugares por fila e o preço inicial por assento. O evento terá disponibilidade e preços próprios.</p>
+
+                <form id="template-form">
+                    <div class="template-form-grid">
+                        <div>
+                            <label for="template-name">Nome do template</label>
+                            <input id="template-name" type="text" maxlength="150" placeholder="Ex.: Arena Kassa" required />
+                        </div>
+                        <div>
+                            <label for="template-key">Chave do template</label>
+                            <input id="template-key" type="text" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="arena-kassa" required />
+                        </div>
+                        <div>
+                            <label for="template-category">Categoria</label>
+                            <select id="template-category" required>
+                                <option value="basketball">Basquetebol</option>
+                                <option value="stadium">Estádio</option>
+                                <option value="sports">Pavilhão desportivo</option>
+                                <option value="concert">Concertos / Arena</option>
+                                <option value="multi-purpose">Multiusos</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="template-map-type">Representação do recinto</label>
+                            <select id="template-map-type" required>
+                                <option value="basketball-arena">Arena com quadra de basquetebol</option>
+                                <option value="stadium-bowl">Estádio / bowl</option>
+                                <option value="arena-bowl">Arena circular</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <label for="template-description">Descrição</label>
+                    <textarea id="template-description" maxlength="255" placeholder="Descrição curta do recinto"></textarea>
+
+                    <div class="template-group-heading">
+                        <div>
+                            <h3>Grupos de sectores</h3>
+                            <small>Cada grupo cria vários sectores com a mesma configuração e preço. Cria outro grupo para definir sectores com preços diferentes.</small>
+                        </div>
+                        <button type="button" id="add-template-sector-group" class="button-secondary">+ Adicionar grupo</button>
+                    </div>
+                    <div id="template-sector-groups"></div>
+                    <p id="template-capacity-summary" class="template-capacity-summary"></p>
+
+                    <button type="submit" id="save-template-button">Guardar template</button>
+                    <button type="button" id="reset-template-form" class="button-secondary">Limpar</button>
+                </form>
+
+                <div id="template-message" role="status"></div>
+                <h3>Templates disponíveis para os eventos</h3>
+                <div id="venue-template-list"></div>
             </section>
 
             <!-- RF-04: Gestão de sectores e assentos -->

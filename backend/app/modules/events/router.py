@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.modules.events import controller
 from app.modules.events.schemas import EventCreate, EventResponse, EventUpdate
-from app.modules.events.templates import EVENT_TEMPLATES
 
 from app.core.dependencies import get_current_admin
 from app.modules.admins.models import Admin
@@ -31,8 +30,8 @@ def get_events(db: Session = Depends(get_db)):
     return controller.get_events(db)
 
 @router.get("/templates")
-def get_event_templates():
-    return EVENT_TEMPLATES
+def get_event_templates(db: Session = Depends(get_db)):
+    return controller.get_event_templates(db)
 
 @router.get("/{event_id}", response_model=EventResponse)
 def get_event_by_id(
@@ -62,6 +61,12 @@ def update_event(
         raise HTTPException(
             status_code=404,
             detail="Event not found"
+        )
+
+    if event is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Não é possível trocar o template de um evento com encomendas associadas.",
         )
 
     return event

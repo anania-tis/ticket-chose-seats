@@ -9,6 +9,11 @@ const logoutButton = document.getElementById("logout-button");
 const adminMessage = document.getElementById("admin-message");
 const adminEvents = document.getElementById("admin-events");
 const eventTemplateSelect = document.getElementById("event-template");
+const templateForm = document.getElementById("template-form");
+const templateSectorGroups = document.getElementById("template-sector-groups");
+const templateMessage = document.getElementById("template-message");
+const venueTemplateList = document.getElementById("venue-template-list");
+const templateCapacitySummary = document.getElementById("template-capacity-summary");
 
 const sectorForm = document.getElementById("sector-form");
 const sectorEventSelect = document.getElementById("sector-event");
@@ -122,6 +127,101 @@ async function loadEventTemplates() {
         option.value = template.key;
         option.textContent = `${template.name} — ${template.description}`;
         eventTemplateSelect.appendChild(option);
+    });
+}
+
+
+function addTemplateSectorGroup(defaults = {}) {
+    const group = document.createElement("fieldset");
+    group.className = "template-sector-group";
+    group.innerHTML = `
+        <legend>Configuração de sectores</legend>
+        <div class="template-group-grid">
+            <label>Prefixo do código<input data-template-field="code_prefix" maxlength="8" value="${defaults.code_prefix || "L"}" required /></label>
+            <label>Nome do sector<input data-template-field="name_prefix" maxlength="80" value="${defaults.name_prefix || "Anel inferior"}" required /></label>
+            <label>Anel / nível<select data-template-field="tier" required>
+                <option value="lower">Inferior</option><option value="middle">Intermédio</option><option value="upper">Superior</option><option value="vip">VIP / Camarote</option>
+            </select></label>
+            <label>N.º de sectores<input data-template-field="count" type="number" min="1" max="32" value="${defaults.count ?? 16}" required /></label>
+            <label>Filas por sector<input data-template-field="row_count" type="number" min="1" max="26" value="${defaults.row_count ?? 6}" required /></label>
+            <label>Lugares por fila<input data-template-field="seats_per_row" type="number" min="1" max="64" value="${defaults.seats_per_row ?? 12}" required /></label>
+            <label>Preço inicial por lugar (Kz)<input data-template-field="price_kz" type="number" min="0" step="0.01" value="${defaults.price_kz ?? 850}" required /></label>
+        </div>
+        <button type="button" class="button-secondary remove-template-group">Remover grupo</button>`;
+    group.querySelector('[data-template-field="tier"]').value = defaults.tier || "lower";
+    group.querySelector(".remove-template-group").addEventListener("click", () => {
+        group.remove();
+        updateTemplateCapacitySummary();
+    });
+    group.querySelectorAll("input, select").forEach(input => {
+        input.addEventListener("input", updateTemplateCapacitySummary);
+        input.addEventListener("change", updateTemplateCapacitySummary);
+    });
+    templateSectorGroups.appendChild(group);
+    updateTemplateCapacitySummary();
+}
+
+
+function updateTemplateCapacitySummary() {
+    let sectorCount = 0;
+    let capacity = 0;
+    templateSectorGroups.querySelectorAll(".template-sector-group").forEach(group => {
+        const value = name => Number(group.querySelector(`[data-template-field="${name}"]`).value) || 0;
+        const count = value("count");
+        sectorCount += count;
+        capacity += count * value("row_count") * value("seats_per_row");
+    });
+    templateCapacitySummary.textContent = `${sectorCount} sectores · ${capacity.toLocaleString("pt-PT")} lugares gerados`;
+}
+
+
+function resetTemplateBuilder() {
+    templateForm.reset();
+    document.getElementById("template-key").dataset.edited = "false";
+    templateSectorGroups.replaceChildren();
+    addTemplateSectorGroup({
+        code_prefix: "L", name_prefix: "Anel inferior", tier: "lower",
+        count: 16, row_count: 6, seats_per_row: 12, price_kz: 850,
+    });
+    templateMessage.textContent = "";
+    templateMessage.removeAttribute("data-type");
+}
+
+
+async function loadVenueTemplates() {
+    const templates = await apiRequest("/venues/templates");
+    venueTemplateList.replaceChildren();
+
+    if (templates.length === 0) {
+        venueTemplateList.textContent = "Ainda não existem templates de recinto configurados.";
+        return;
+    }
+
+    templates.forEach(template => {
+        const card = document.createElement("article");
+        card.className = "venue-template-card";
+        const title = document.createElement("h4");
+        title.textContent = template.name;
+        const summary = document.createElement("p");
+        summary.textContent = `${template.category} · ${template.sector_count} sectores · ${template.capacity.toLocaleString("pt-PT")} lugares`;
+        const detail = document.createElement("p");
+        detail.textContent = template.sectors.map(sector =>
+            `${sector.code}: ${sector.row_count} filas × ${sector.seats_per_row} lugares · ${(sector.price_cents / 100).toLocaleString("pt-PT")} Kz`
+        ).join(" | ");
+        const useButton = document.createElement("button");
+        useButton.type = "button";
+        useButton.className = "button-secondary";
+        useButton.textContent = "Usar num evento";
+        useButton.addEventListener("click", () => {
+            const eventTemplate = [...eventTemplateSelect.options].find(option =>
+                option.value === template.key || (template.key === "basketball-arena-fedexforum" && option.value === "basketball-arena")
+            );
+            if (eventTemplate) eventTemplateSelect.value = eventTemplate.value;
+            document.getElementById("event-management").scrollIntoView({ behavior: "smooth", block: "start" });
+            eventTemplateSelect.focus();
+        });
+        card.append(title, summary, detail, useButton);
+        venueTemplateList.appendChild(card);
     });
 }
 
@@ -772,6 +872,13 @@ sectorForm.addEventListener("submit", async (event) => {
     };
 
     try {
+        const selectedEvent = await apiRequest(`/events/${eventId}`);
+        if (selectedEvent.venue_id) {
+            sectorMessage.textContent = "Este evento usa um template de recinto. Configura os sectores e preços na área Templates de infraestrutura antes de criar o evento.";
+            sectorMessage.dataset.type = "error";
+            return;
+        }
+
         sectorMessage.textContent =
             "A criar sector e gerar assentos...";
 
@@ -792,6 +899,110 @@ sectorForm.addEventListener("submit", async (event) => {
         sectorMessage.dataset.type = "error";
     }
 });
+
+
+document.getElementById("add-template-sector-group").addEventListener("click", () => {
+    const nextIndex = templateSectorGroups.querySelectorAll(".template-sector-group").length + 1;
+    const prefixes = ["M", "U", "V", "P", "C", "E", "S"];
+    const prefix = prefixes[(nextIndex - 1) % prefixes.length];
+    const defaultsByPrefix = {
+        M: { name_prefix: "Anel intermédio", tier: "middle", price_kz: 550 },
+        U: { name_prefix: "Anel superior", tier: "upper", price_kz: 300 },
+        V: { name_prefix: "VIP / Camarote", tier: "vip", price_kz: 1800 },
+    };
+    addTemplateSectorGroup({
+        code_prefix: prefix,
+        name_prefix: defaultsByPrefix[prefix]?.name_prefix || "Sector",
+        tier: defaultsByPrefix[prefix]?.tier || "lower",
+        count: 8,
+        row_count: 6,
+        seats_per_row: 12,
+        price_kz: defaultsByPrefix[prefix]?.price_kz ?? 850,
+    });
+});
+
+
+const templateNameInput = document.getElementById("template-name");
+const templateKeyInput = document.getElementById("template-key");
+templateKeyInput.dataset.edited = "false";
+templateNameInput.addEventListener("input", () => {
+    if (templateKeyInput.dataset.edited === "true") return;
+    templateKeyInput.value = templateNameInput.value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 80);
+});
+templateKeyInput.addEventListener("input", () => {
+    templateKeyInput.dataset.edited = "true";
+});
+document.getElementById("template-category").addEventListener("change", event => {
+    document.getElementById("template-map-type").value = event.target.value === "basketball"
+        ? "basketball-arena"
+        : event.target.value === "stadium"
+            ? "stadium-bowl"
+            : "arena-bowl";
+});
+document.getElementById("open-template-manager").addEventListener("click", () => {
+    document.getElementById("template-management").scrollIntoView({ behavior: "smooth", block: "start" });
+    templateNameInput.focus();
+});
+document.getElementById("reset-template-form").addEventListener("click", resetTemplateBuilder);
+
+templateForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const sectorGroups = [...templateSectorGroups.querySelectorAll(".template-sector-group")].map(group => {
+        const value = name => group.querySelector(`[data-template-field="${name}"]`).value;
+        return {
+            code_prefix: value("code_prefix").trim(),
+            name_prefix: value("name_prefix").trim(),
+            tier: value("tier"),
+            count: Number(value("count")),
+            row_count: Number(value("row_count")),
+            seats_per_row: Number(value("seats_per_row")),
+            price_cents: Math.round(Number(value("price_kz")) * 100),
+        };
+    });
+    const payload = {
+        key: templateKeyInput.value.trim(),
+        name: templateNameInput.value.trim(),
+        category: document.getElementById("template-category").value,
+        description: document.getElementById("template-description").value.trim() || null,
+        map_type: document.getElementById("template-map-type").value,
+        canvas_width: 1200,
+        canvas_height: 900,
+        sector_groups: sectorGroups,
+    };
+
+    try {
+        document.getElementById("save-template-button").disabled = true;
+        templateMessage.textContent = "A gerar sectores e lugares do template...";
+        templateMessage.removeAttribute("data-type");
+        await apiRequest("/venues/templates", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        await loadEventTemplates();
+        await loadVenueTemplates();
+        eventTemplateSelect.value = payload.key;
+        const capacity = payload.sector_groups.reduce(
+            (total, group) => total + group.count * group.row_count * group.seats_per_row,
+            0,
+        );
+        resetTemplateBuilder();
+        templateMessage.textContent = `Template “${payload.name}” criado com ${capacity.toLocaleString("pt-PT")} lugares. Já está selecionado no formulário do evento.`;
+        templateMessage.dataset.type = "success";
+    } catch (error) {
+        templateMessage.textContent = error.message;
+        templateMessage.dataset.type = "error";
+    } finally {
+        document.getElementById("save-template-button").disabled = false;
+    }
+});
+
+resetTemplateBuilder();
 
 
 // ========================================
@@ -823,6 +1034,7 @@ loginForm.addEventListener("submit", async (event) => {
         loginForm.reset();
 
         await loadEventTemplates();
+        await loadVenueTemplates();
         await loadEvents();
 
         showMessage(

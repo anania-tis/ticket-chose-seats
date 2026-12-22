@@ -230,6 +230,131 @@ button:disabled {
     background: #b91c1c;
 }
 
+.button-secondary {
+    background: #e2e8f0;
+    color: var(--admin-primary);
+}
+
+.button-secondary:hover:not(:disabled) {
+    background: #cbd5e1;
+}
+
+.template-intro {
+    max-width: 850px;
+    color: var(--admin-muted);
+}
+
+#template-form {
+    max-width: none;
+    margin-top: 20px;
+}
+
+.template-form-grid,
+.template-group-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 0 16px;
+}
+
+.template-form-grid label,
+.template-group-grid label {
+    min-width: 0;
+}
+
+.template-group-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: 22px;
+}
+
+.template-group-heading h3 {
+    margin: 0;
+}
+
+.template-group-heading button {
+    flex: 0 0 auto;
+}
+
+.template-sector-group {
+    min-width: 0;
+    margin: 16px 0;
+    padding: 16px;
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.template-sector-group legend {
+    padding: 0 8px;
+    color: var(--admin-primary);
+    font-weight: 700;
+}
+
+.template-sector-group label {
+    margin-top: 8px;
+}
+
+.template-sector-group .remove-template-group {
+    margin-top: 4px;
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.template-capacity-summary {
+    color: var(--admin-primary);
+    font-weight: 700;
+}
+
+#template-message {
+    margin-top: 16px;
+    padding: 12px 15px;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+#template-message[data-type="success"] {
+    background: #dcfce7;
+    color: #166534;
+}
+
+#template-message[data-type="error"] {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+#venue-template-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.venue-template-card {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.venue-template-card h4 {
+    margin: 0 0 8px;
+    color: var(--admin-primary);
+}
+
+.venue-template-card p {
+    color: var(--admin-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.venue-template-card p:last-of-type {
+    max-height: 150px;
+    overflow: auto;
+}
+
 /* Cartões de eventos e sectores */
 
 #admin-events,

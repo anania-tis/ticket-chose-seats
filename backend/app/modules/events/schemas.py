@@ -21,6 +21,8 @@ class EventCreate(EventBase):
 class EventResponse(EventBase):
     id: int
     venue_id: int | None = None
+    template_category: str | None = None
+    map_type: str | None = None
 
     model_config = {"from_attributes": True}
 
