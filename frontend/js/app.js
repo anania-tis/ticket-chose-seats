@@ -1104,15 +1104,28 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         group.appendChild(title);
         if (showSeats && (!focusedSector || isFocused)) {
             const rows = sector.rows || [];
+            const rowInset = Math.min(7, (outer - inner) / Math.max(rows.length, 1) * 0.55);
+            const rowDepth = Math.max(0, outer - inner - rowInset * 2);
+            const middleAngle = (start + end) / 2 * Math.PI / 180;
+            const tangentX = -Math.sin(middleAngle);
+            const tangentY = Math.cos(middleAngle) * .72;
+            const halfSectorAngle = (end - start) / 2 * Math.PI / 180;
             rows.forEach((row, rowIndex) => {
-                const radius = inner + 10 + ((outer - inner - 20) * rowIndex / Math.max(1, rows.length - 1));
-                (row.seats || []).forEach((seat, seatIndex) => {
-                    const angle = start + (end - start) * ((seatIndex + .5) / Math.max(1, row.seats.length));
-                    const seatPoint = point(radius, angle);
+                const radius = inner + rowInset + rowDepth * ((rowIndex + .5) / Math.max(rows.length, 1));
+                const seats = row.seats || [];
+                const halfRowWidth = radius * Math.tan(halfSectorAngle) * .94;
+                seats.forEach((seat, seatIndex) => {
+                    const alongRow = seats.length
+                        ? -halfRowWidth + ((seatIndex + .5) / seats.length) * halfRowWidth * 2
+                        : 0;
+                    const seatPoint = [
+                        600 + Math.cos(middleAngle) * radius + tangentX * alongRow,
+                        450 + Math.sin(middleAngle) * radius * .72 + tangentY * alongRow,
+                    ];
                     const dot = document.createElementNS(svgNs, "circle");
                     dot.setAttribute("cx", seatPoint[0]);
                     dot.setAttribute("cy", seatPoint[1]);
-                    dot.setAttribute("r", isFocused ? "5.5" : "4.5");
+                    dot.setAttribute("r", "3");
                     dot.classList.add("arena-svg-seat", getSeatClass(seat.status, selectedSeats.has(seat.id)));
                     dot.setAttribute("role", "button");
                     dot.setAttribute("tabindex", "0");

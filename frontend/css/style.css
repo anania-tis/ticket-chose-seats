@@ -232,7 +232,7 @@ select {
     stroke: rgba(27, 49, 111, .3);
     stroke-width: 2px;
 }
-.arena-svg-seat { stroke: #ffffff; stroke-width: 1.5px; pointer-events: all; }
+.arena-svg-seat { stroke: #ffffff; stroke-width: 1px; pointer-events: all; }
 .arena-svg-seat.free { fill: #22c55e; cursor: pointer; }
 .arena-svg-seat.selected { fill: #f59e0b; stroke: #78350f; stroke-width: 2.5px; cursor: pointer; }
 .arena-svg-seat.sold { fill: #ef4444; cursor: not-allowed; }
