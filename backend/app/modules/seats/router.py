@@ -59,6 +59,46 @@ def get_event_seats_by_sector(
     return result
 
 
+@router.patch("/event/{event_id}/seat/{event_seat_id}/block")
+def block_event_seat(
+    event_id: int,
+    event_seat_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
+):
+    result = controller.block_event_seat(db, event_id, event_seat_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Event seat not found")
+    if result is False:
+        raise HTTPException(status_code=409, detail="Sold seats cannot be blocked")
+    return {
+        "message": "Event seat blocked successfully",
+        "event_id": result.event_id,
+        "event_seat_id": result.id,
+        "status": result.status,
+    }
+
+
+@router.patch("/event/{event_id}/seat/{event_seat_id}/unblock")
+def unblock_event_seat(
+    event_id: int,
+    event_seat_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
+):
+    result = controller.unblock_event_seat(db, event_id, event_seat_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Event seat not found")
+    if result is False:
+        raise HTTPException(status_code=409, detail="Only blocked seats can be unblocked")
+    return {
+        "message": "Event seat unblocked successfully",
+        "event_id": result.event_id,
+        "event_seat_id": result.id,
+        "status": result.status,
+    }
+
+
 @router.patch("/{seat_id}/block")
 def block_seat(
     seat_id: int,

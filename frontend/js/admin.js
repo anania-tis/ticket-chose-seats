@@ -27,6 +27,7 @@ let adminSocket = null;
 let activeSectorId = null;
 let activeSectorName = null;
 let activeEventId = null;
+let activeEventUsesTemplate = false;
 let eventTemplates = [];
 
 // Controlo da reconexão WebSocket
@@ -289,6 +290,9 @@ async function loadSectors(eventId) {
     }
 
     try {
+        const event = await apiRequest(`/events/${eventId}`);
+        activeEventUsesTemplate = Boolean(event.venue_id);
+
         const sectors = await apiRequest(
             `/sectors/event/${eventId}`
         );
@@ -340,7 +344,9 @@ async function loadSectorSeats(sectorId, sectorName) {
 
     try {
         const data = await apiRequest(
-            `/seats/sector/${sectorId}`
+            activeEventUsesTemplate
+                ? `/seats/event/${activeEventId}/sector/${sectorId}`
+                : `/seats/sector/${sectorId}`
         );
 
         const title = document.createElement("h3");
@@ -398,8 +404,11 @@ async function loadSectorSeats(sectorId, sectorName) {
                         try {
                             actionButton.disabled = true;
 
+                            const actionPath = activeEventUsesTemplate
+                                ? `/seats/event/${activeEventId}/seat/${seat.id}/${action}`
+                                : `/seats/${seat.id}/${action}`;
                             await apiRequest(
-                                `/seats/${seat.id}/${action}`,
+                                actionPath,
                                 {
                                     method: "PATCH"
                                 }
@@ -937,6 +946,7 @@ viewSectorEventSelect.addEventListener("change", () => {
     closeAdminWebSocket();
 
     activeEventId = null;
+    activeEventUsesTemplate = false;
     reconnectAttempts = 0;
 
     if (!eventId) {
@@ -968,6 +978,7 @@ logoutButton.addEventListener("click", () => {
     closeAdminWebSocket();
 
     activeEventId = null;
+    activeEventUsesTemplate = false;
     activeSectorId = null;
     activeSectorName = null;
     reconnectAttempts = 0;

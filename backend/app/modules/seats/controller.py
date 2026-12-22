@@ -161,3 +161,63 @@ def unblock_seat(db: Session, seat_id: int):
     except Exception:
         db.rollback()
         raise
+
+
+def block_event_seat(db: Session, event_id: int, event_seat_id: int):
+    try:
+        event_seat = db.scalar(
+            select(EventSeat)
+            .where(
+                EventSeat.id == event_seat_id,
+                EventSeat.event_id == event_id,
+            )
+            .with_for_update()
+        )
+
+        if event_seat is None:
+            db.rollback()
+            return None
+
+        if event_seat.status == "SOLD":
+            db.rollback()
+            return False
+
+        event_seat.status = "BLOCKED"
+        record_seat_update(db, event_id=event_id, seat_ids=[event_seat.id])
+        db.commit()
+        db.refresh(event_seat)
+        return event_seat
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def unblock_event_seat(db: Session, event_id: int, event_seat_id: int):
+    try:
+        event_seat = db.scalar(
+            select(EventSeat)
+            .where(
+                EventSeat.id == event_seat_id,
+                EventSeat.event_id == event_id,
+            )
+            .with_for_update()
+        )
+
+        if event_seat is None:
+            db.rollback()
+            return None
+
+        if event_seat.status != "BLOCKED":
+            db.rollback()
+            return False
+
+        event_seat.status = "FREE"
+        record_seat_update(db, event_id=event_id, seat_ids=[event_seat.id])
+        db.commit()
+        db.refresh(event_seat)
+        return event_seat
+
+    except Exception:
+        db.rollback()
+        raise
