@@ -1068,7 +1068,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         ? Math.max(360, Math.min(520, canvasWidth * 1.42))
         : 650);
     const svgScale = Math.min(canvasWidth / 1200, canvasHeight / 900);
-    const seatScreenRadius = Math.min(4.2, 1.5 + Math.max(0, arenaZoom - 1) * .55);
+    const seatScreenRadius = Math.min(7, 2.15 * arenaZoom);
     const seatRadius = seatScreenRadius / (svgScale * arenaZoom);
     const tiers = { lower: [16, 245, 335, "#87a2e9"], middle: [16, 325, 425, "#708cdb"], upper: [16, 415, 515, "#5874c6"], vip: [8, 525, 600, "#344d99"] };
     const seen = { lower: 0, middle: 0, upper: 0, vip: 0 };
@@ -1089,9 +1089,11 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         group.classList.add("arena-svg-sector");
         if (isFocused) group.classList.add("is-focused");
         if (focusedSector && !isFocused) group.classList.add("is-dimmed");
-        group.setAttribute("role", "button");
-        group.setAttribute("tabindex", "0");
-        group.setAttribute("aria-label", `Abrir sector ${index + 1}, ${sector.name}`);
+        if (!focusedSector) {
+            group.setAttribute("role", "button");
+            group.setAttribute("tabindex", "0");
+            group.setAttribute("aria-label", `Abrir sector ${index + 1}, ${sector.name}`);
+        }
         const p1 = point(inner, start), p2 = point(outer, start), p3 = point(outer, end), p4 = point(inner, end);
         const path = document.createElementNS(svgNs, "path");
         path.setAttribute("d", `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p4[0]} ${p4[1]} Z`);
@@ -1168,10 +1170,12 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
             };
             renderSeatMap();
         };
-        group.addEventListener("click", openSector);
-        group.addEventListener("keydown", event => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openSector(); }
-        });
+        if (!focusedSector) {
+            group.addEventListener("click", openSector);
+            group.addEventListener("keydown", event => {
+                if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openSector(); }
+            });
+        }
         svg.appendChild(group);
     });
     canvas.appendChild(svg);
