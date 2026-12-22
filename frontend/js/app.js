@@ -623,6 +623,11 @@ function renderSeatMap() {
         return;
     }
 
+    if (isBasketballEvent()) {
+        renderBasketballMap();
+        return;
+    }
+
     currentSectors.forEach(sector => {
 
         const sectorElement = document.createElement("div");
@@ -729,6 +734,114 @@ function renderSeatMap() {
 
         seatingMap.appendChild(sectorElement);
     });
+}
+
+
+function isBasketballEvent() {
+    const eventText = [
+        currentEvent?.name,
+        currentEvent?.venue,
+        currentEvent?.description
+    ].filter(Boolean).join(" ").toLocaleLowerCase();
+
+    return /basquet|basket|nba|fedexforum/.test(eventText);
+}
+
+
+function renderBasketballMap() {
+    const arena = document.createElement("div");
+    arena.className = "basketball-arena";
+    arena.setAttribute("aria-label", "Mapa de assentos da arena de basquetebol");
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "map-toolbar";
+    toolbar.innerHTML = `
+        <span class="map-filter map-filter-active">${selectedSeats.size || 1} bilhete${selectedSeats.size === 1 ? "" : "s"}</span>
+        <span class="map-filter">Preço</span>
+        <span class="map-filter">Tipo de bilhete</span>
+    `;
+    arena.appendChild(toolbar);
+
+    const canvas = document.createElement("div");
+    canvas.className = "arena-canvas";
+
+    const court = document.createElement("div");
+    court.className = "basketball-court";
+    court.innerHTML = `
+        <div class="court-key">${escapeHTML(currentEvent?.venue || "ARENA")}</div>
+        <div class="court-half court-half-left"></div>
+        <div class="court-half court-half-right"></div>
+        <div class="court-center-circle"></div>
+        <div class="court-center-line"></div>
+        <div class="court-hoop court-hoop-left"></div>
+        <div class="court-hoop court-hoop-right"></div>
+    `;
+    canvas.appendChild(court);
+
+    const positions = [
+        "sector-top", "sector-top-right", "sector-right", "sector-bottom-right",
+        "sector-bottom", "sector-bottom-left", "sector-left", "sector-top-left",
+        "sector-inner-top", "sector-inner-right", "sector-inner-bottom", "sector-inner-left"
+    ];
+
+    currentSectors.forEach((sector, index) => {
+        const sectorElement = document.createElement("div");
+        sectorElement.className = `arena-sector ${positions[index % positions.length]}`;
+        sectorElement.dataset.sector = sector.name;
+
+        const heading = document.createElement("strong");
+        heading.textContent = sector.name;
+        sectorElement.appendChild(heading);
+
+        const price = document.createElement("small");
+        price.textContent = formatPrice(sector.price_cents);
+        sectorElement.appendChild(price);
+
+        const seats = document.createElement("div");
+        seats.className = "arena-sector-seats";
+        (sector.rows || []).forEach(row => {
+            (row.seats || []).forEach(seat => {
+                seats.appendChild(createSeatButton(seat, row.row, sector, true));
+            });
+        });
+        sectorElement.appendChild(seats);
+        canvas.appendChild(sectorElement);
+    });
+
+    arena.appendChild(canvas);
+
+    const hint = document.createElement("p");
+    hint.className = "map-hint";
+    hint.textContent = "Selecciona um sector ou assento disponível para continuar.";
+    arena.appendChild(hint);
+    seatingMap.appendChild(arena);
+}
+
+
+function createSeatButton(seat, row, sector, compact = false) {
+    const button = document.createElement("button");
+    const isSelected = selectedSeats.has(seat.id);
+    const isAvailable = seat.status === "FREE";
+    let statusLabel = "indisponível";
+
+    if (isSelected) statusLabel = "seleccionado";
+    else if (seat.status === "FREE") statusLabel = "livre";
+    else if (seat.status === "SOLD") statusLabel = "vendido";
+    else if (seat.status === "BLOCKED") statusLabel = "bloqueado";
+
+    button.type = "button";
+    button.className = `${compact ? "arena-seat" : "seat-button"} ${getSeatClass(seat.status, isSelected)}`;
+    button.textContent = compact ? "" : seat.number;
+    button.dataset.status = isSelected ? "selected" : seat.status.toLowerCase();
+    button.setAttribute("aria-label", `Sector ${sector.name}, fila ${row}, assento ${seat.number}: ${statusLabel}`);
+    button.setAttribute("aria-pressed", String(isSelected));
+    button.title = `Sector ${sector.name}, fila ${row}, assento ${seat.number}: ${statusLabel}`;
+    button.disabled = !isAvailable && !isSelected;
+
+    if (isAvailable || isSelected) {
+        button.addEventListener("click", () => toggleSeat(seat, row, sector));
+    }
+    return button;
 }
 
 

@@ -106,6 +106,135 @@ select {
     padding: 15px 0;
 }
 
+/* Mapa de arena para eventos de basquetebol */
+.basketball-arena {
+    min-width: 760px;
+    padding: 8px 10px 18px;
+    background: #f1f1f1;
+    border-radius: 18px;
+}
+
+.map-toolbar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 0 auto 18px;
+    overflow: auto;
+    padding: 4px;
+}
+
+.map-filter {
+    flex: 0 0 auto;
+    padding: 10px 22px;
+    border: 1px solid #b9b9b9;
+    border-radius: 26px;
+    background: #fff;
+    color: #171717;
+    font-weight: 700;
+}
+
+.map-filter-active {
+    border-color: #111;
+    background: #111;
+    color: #fff;
+}
+
+.arena-canvas {
+    position: relative;
+    width: min(760px, 100%);
+    height: 650px;
+    margin: 0 auto;
+}
+
+.arena-canvas::before {
+    content: "";
+    position: absolute;
+    inset: 40px 65px;
+    border: 18px solid rgba(255, 255, 255, .82);
+    border-radius: 48% 48% 45% 45%;
+    pointer-events: none;
+}
+
+.basketball-court {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 50%;
+    width: 250px;
+    height: 150px;
+    transform: translate(-50%, -50%);
+    overflow: hidden;
+    border: 4px solid #d9a069;
+    border-radius: 8px;
+    background: #d89b61;
+    box-shadow: 0 4px 14px rgba(31, 41, 55, .18);
+}
+
+.basketball-court::before,
+.basketball-court::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 46px;
+    height: 78px;
+    transform: translateY(-50%);
+    border: 2px solid rgba(255, 255, 255, .82);
+}
+
+.basketball-court::before { left: -2px; border-left: 0; border-radius: 0 45px 45px 0; }
+.basketball-court::after { right: -2px; border-right: 0; border-radius: 45px 0 0 45px; }
+
+.court-key, .court-half, .court-center-circle, .court-center-line, .court-hoop { position: absolute; }
+.court-key { inset: 7px 0 auto; z-index: 3; color: rgba(255,255,255,.88); text-align: center; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
+.court-half { top: 0; bottom: 0; width: 50%; border-right: 2px solid rgba(255,255,255,.75); }
+.court-half-left { left: 0; }
+.court-half-right { right: 0; transform: rotate(180deg); }
+.court-center-circle { z-index: 2; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,.8); border-radius: 50%; }
+.court-center-line { left: 50%; top: 0; height: 100%; border-left: 2px solid rgba(255,255,255,.7); }
+.court-hoop { z-index: 3; top: 50%; width: 11px; height: 11px; transform: translateY(-50%); border: 2px solid #f97316; border-radius: 50%; background: transparent; }
+.court-hoop-left { left: 15px; }
+.court-hoop-right { right: 15px; }
+
+.arena-sector {
+    position: absolute;
+    z-index: 3;
+    width: 112px;
+    min-height: 88px;
+    padding: 8px 7px;
+    border: 1px solid #dfe5f5;
+    border-radius: 10px;
+    background: #91a9eb;
+    color: #fff;
+    box-shadow: 0 2px 7px rgba(66, 84, 133, .15);
+    text-align: center;
+}
+
+.arena-sector strong, .arena-sector small { display: block; line-height: 1.15; }
+.arena-sector strong { font-size: 13px; }
+.arena-sector small { margin: 2px 0 6px; color: rgba(255,255,255,.85); font-size: 10px; }
+.arena-sector-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-height: 36px; overflow: hidden; }
+.arena-seat { width: 10px; height: 10px; padding: 0; border: 1px solid rgba(255,255,255,.65); border-radius: 50%; cursor: pointer; }
+.arena-seat.free { background: #91a9eb; }
+.arena-seat.selected { background: #2854c7; box-shadow: 0 0 0 2px #fff; }
+.arena-seat.sold, .arena-seat.blocked { background: #858585; cursor: not-allowed; }
+.arena-sector:nth-of-type(odd) { background: #8ba4e8; }
+.arena-sector:hover { filter: brightness(.97); transform: scale(1.03); }
+.arena-seat:disabled { opacity: .8; }
+.map-hint { margin: 8px 0 0; color: #596273; text-align: center; font-size: 13px; }
+
+.sector-top { left: 50%; top: 4px; transform: translateX(-50%); width: 220px; }
+.sector-top-right { right: 120px; top: 48px; }
+.sector-right { right: 32px; top: 50%; transform: translateY(-50%); }
+.sector-bottom-right { right: 120px; bottom: 48px; }
+.sector-bottom { left: 50%; bottom: 4px; transform: translateX(-50%); width: 220px; }
+.sector-bottom-left { left: 120px; bottom: 48px; }
+.sector-left { left: 32px; top: 50%; transform: translateY(-50%); }
+.sector-top-left { left: 120px; top: 48px; }
+.sector-inner-top { left: 50%; top: 110px; transform: translateX(-50%); width: 116px; background: #6f86c7; }
+.sector-inner-right { right: 155px; top: 50%; transform: translateY(-50%); background: #6f86c7; }
+.sector-inner-bottom { left: 50%; bottom: 110px; transform: translateX(-50%); width: 116px; background: #6f86c7; }
+.sector-inner-left { left: 155px; top: 50%; transform: translateY(-50%); background: #6f86c7; }
+
 .sector {
     margin-bottom: 28px;
 }
@@ -245,6 +374,36 @@ select {
         overflow-y: hidden;
         -webkit-overflow-scrolling: touch;
     }
+
+    .basketball-arena {
+        min-width: 0;
+        padding: 4px 0 12px;
+        overflow: hidden;
+    }
+
+    .map-toolbar { gap: 7px; margin-bottom: 10px; }
+    .map-filter { padding: 8px 13px; font-size: 12px; }
+    .arena-canvas { width: 100%; height: min(142vw, 520px); min-height: 360px; }
+    .arena-canvas::before { inset: 30px 5px; border-width: 10px; }
+    .basketball-court { width: 48%; height: 23%; }
+    .arena-sector { width: clamp(62px, 21vw, 88px); min-height: 61px; padding: 5px 3px; }
+    .arena-sector strong { font-size: 10px; }
+    .arena-sector small { margin: 1px 0 4px; font-size: 8px; }
+    .arena-sector-seats { gap: 2px; max-height: 24px; }
+    .arena-seat { width: 7px; height: 7px; }
+    .sector-top { top: 2px; width: 42%; }
+    .sector-top-right { right: 8%; top: 10%; }
+    .sector-right { right: 0; top: 50%; }
+    .sector-bottom-right { right: 8%; bottom: 10%; }
+    .sector-bottom { bottom: 2px; width: 42%; }
+    .sector-bottom-left { left: 8%; bottom: 10%; }
+    .sector-left { left: 0; top: 50%; }
+    .sector-top-left { left: 8%; top: 10%; }
+    .sector-inner-top { top: 24%; width: 24%; }
+    .sector-inner-right { right: 18%; top: 50%; }
+    .sector-inner-bottom { bottom: 24%; width: 24%; }
+    .sector-inner-left { left: 18%; top: 50%; }
+    .map-hint { font-size: 11px; }
 
     .sector {
         width: max-content;
