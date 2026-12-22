@@ -891,7 +891,7 @@ function renderTemplateMapV2() {
         const freeSeats = allSeats.filter(seat => seat.status === "FREE").length;
         const isFocused = focusedSector && String(focusedSector.id) === String(sector.id);
         const sectorElement = document.createElement("div");
-        sectorElement.className = `arena-sector ${positions[index % positions.length]} ${isFocused ? "is-focused" : ""} ${focusedSector && !isFocused ? "is-dimmed" : ""}`;
+        sectorElement.className = `arena-sector tier-${sector.tier || "lower"} ${positions[index % positions.length]} ${isFocused ? "is-focused" : ""} ${focusedSector && !isFocused ? "is-dimmed" : ""}`;
         if (sector.geometry?.cx !== undefined) {
             sectorElement.style.left = `${(sector.geometry.cx / 1200) * 100}%`;
             sectorElement.style.top = `${(sector.geometry.cy / 900) * 100}%`;
@@ -900,7 +900,7 @@ function renderTemplateMapV2() {
             sectorElement.style.width = `${(sector.geometry.width / 1200) * 100}%`;
             sectorElement.style.height = `${(sector.geometry.height / 900) * 100}%`;
             sectorElement.style.minHeight = "0";
-            sectorElement.style.transform = `translate(-50%, -50%) rotate(${sector.geometry.rotation || 0}deg)`;
+            sectorElement.style.transform = "translate(-50%, -50%)";
         }
         if (sector.geometry?.cx !== undefined) {
             sectorElement.style.left = `${(sector.geometry.cx / 1200) * 100}%`;
