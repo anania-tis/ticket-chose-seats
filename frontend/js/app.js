@@ -1169,6 +1169,55 @@ function renderTemplateMapV3() {
     toolbar.querySelector('[data-zoom="out"]').addEventListener("click", () => changeZoom(-.1));
     toolbar.querySelector('[data-zoom="in"]').addEventListener("click", () => changeZoom(.1));
 
+    if (focusedSector) {
+        const detailView = document.createElement("section");
+        detailView.className = "sector-focus-view";
+        const header = document.createElement("div");
+        header.className = "sector-focus-header";
+        const back = document.createElement("button");
+        back.type = "button";
+        back.className = "sector-detail-back";
+        back.textContent = "← Voltar à arena";
+        back.addEventListener("click", () => {
+            focusedSectorId = null;
+            arenaZoom = 1;
+            arenaPan = { x: 0, y: 0 };
+            renderSeatMap();
+        });
+        const title = document.createElement("h3");
+        title.textContent = `${focusedSector.code || "Sector"} · ${focusedSector.name}`;
+        const seats = (focusedSector.rows || []).flatMap(row => row.seats || []);
+        const free = seats.filter(seat => seat.status === "FREE").length;
+        const meta = document.createElement("p");
+        meta.textContent = `${free} livres de ${seats.length} lugares · ${formatPrice(focusedSector.price_cents)}`;
+        header.append(back, title, meta);
+        detailView.appendChild(header);
+
+        const board = document.createElement("div");
+        board.className = "sector-seat-board";
+        (focusedSector.rows || []).forEach(row => {
+            const rowElement = document.createElement("div");
+            rowElement.className = "focus-seat-row";
+            const rowLabel = document.createElement("span");
+            rowLabel.className = "focus-row-label";
+            rowLabel.textContent = row.row;
+            rowElement.appendChild(rowLabel);
+            const seatLine = document.createElement("div");
+            seatLine.className = "focus-seat-line";
+            (row.seats || []).forEach(seat => seatLine.appendChild(createSeatButton(seat, row.row, focusedSector)));
+            rowElement.appendChild(seatLine);
+            board.appendChild(rowElement);
+        });
+        detailView.appendChild(board);
+        const focusHint = document.createElement("p");
+        focusHint.className = "map-hint";
+        focusHint.textContent = "Escolhe diretamente um assento. Verde livre · amarelo seleccionado · vermelho vendido · cinza bloqueado.";
+        detailView.appendChild(focusHint);
+        arena.appendChild(detailView);
+        seatingMap.appendChild(arena);
+        return;
+    }
+
     const viewport = document.createElement("div");
     viewport.className = "arena-viewport";
     viewport.setAttribute("aria-label", "Planta navegavel do recinto");
