@@ -80,7 +80,9 @@
                 <h2>Templates de infraestrutura</h2>
                 <p class="template-intro">Cria uma infraestrutura reutilizável. Define grupos de sectores, filas, lugares por fila e o preço inicial por assento. O evento terá disponibilidade e preços próprios.</p>
 
+                <div class="template-editor-layout">
                 <form id="template-form">
+                    <input id="template-id" type="hidden" />
                     <div class="template-form-grid">
                         <div>
                             <label for="template-name">Nome do template</label>
@@ -122,10 +124,18 @@
                     </div>
                     <div id="template-sector-groups"></div>
                     <p id="template-capacity-summary" class="template-capacity-summary"></p>
+                    <small>Alterar preços do template muda os valores padrão para eventos futuros. Os eventos existentes mantêm os seus preços.</small>
 
                     <button type="submit" id="save-template-button">Guardar template</button>
                     <button type="button" id="reset-template-form" class="button-secondary">Limpar</button>
                 </form>
+
+                <aside class="template-preview-panel">
+                    <h3>Pré-visualização do recinto</h3>
+                    <div id="template-preview" aria-label="Pré-visualização do mapa do template"></div>
+                    <p id="template-preview-summary">Adiciona sectores para ver a planta.</p>
+                </aside>
+                </div>
 
                 <div id="template-message" role="status"></div>
                 <h3>Templates disponíveis para os eventos</h3>

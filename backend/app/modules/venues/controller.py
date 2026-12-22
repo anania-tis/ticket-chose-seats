@@ -1,9 +1,9 @@
 import math
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.modules.venues.models import Venue, VenueSeat, VenueSector
+from app.modules.venues.models import EventSeat, Venue, VenueSeat, VenueSector
 from app.modules.venues.schemas import VenueTemplateCreate
 
 
@@ -149,6 +149,152 @@ def create_template(db: Session, template_data: VenueTemplateCreate):
                                 "row_depth": row_index,
                             },
                         ))
+
+        db.commit()
+        db.refresh(venue)
+        return venue
+    except Exception:
+        db.rollback()
+        raise
+
+
+def _template_sector_definitions(groups) -> list[dict]:
+    tier_counts: dict[str, int] = {}
+    for group in groups:
+        tier_counts[group.tier] = tier_counts.get(group.tier, 0) + group.count
+
+    tier_seen = {tier: 0 for tier in tier_counts}
+    definitions = []
+    sort_order = 0
+    for group in groups:
+        tier_total = tier_counts[group.tier]
+        ring_radius, sector_width, sector_height = _TIER_LAYOUT[group.tier]
+        for group_index in range(group.count):
+            ring_index = tier_seen[group.tier]
+            tier_seen[group.tier] += 1
+            sort_order += 1
+            angle = -90 + 360 * (ring_index + 0.5) / tier_total
+            radians = math.radians(angle)
+            definitions.append({
+                "code": f"{group.code_prefix}{group_index + 1:02d}",
+                "name": f"{group.name_prefix} {group_index + 1:02d}" if group.count > 1 else group.name_prefix,
+                "tier": group.tier,
+                "sort_order": sort_order,
+                "price_cents": group.price_cents,
+                "row_count": group.row_count,
+                "seats_per_row": group.seats_per_row,
+                "geometry": {
+                    "cx": round(600 + math.cos(radians) * ring_radius, 2),
+                    "cy": round(450 + math.sin(radians) * ring_radius * 0.72, 2),
+                    "width": sector_width,
+                    "height": sector_height,
+                    "rotation": angle + 90,
+                    "ring": group.tier,
+                    "ring_count": tier_total,
+                    "ring_index": ring_index,
+                    "shape": "arc",
+                },
+            })
+    return definitions
+
+
+def _insert_template_sectors(db: Session, venue: Venue, definitions: list[dict]) -> None:
+    for definition in definitions:
+        sector = VenueSector(
+            venue_id=venue.id,
+            code=definition["code"],
+            name=definition["name"],
+            tier=definition["tier"],
+            sort_order=definition["sort_order"],
+            default_price_cents=definition["price_cents"],
+            geometry=definition["geometry"],
+        )
+        db.add(sector)
+        db.flush()
+        for row_index in range(definition["row_count"]):
+            row = chr(ord("A") + row_index)
+            row_radius = 0.22 + row_index * (0.58 / max(definition["row_count"], 1))
+            for number in range(1, definition["seats_per_row"] + 1):
+                angle = (number - (definition["seats_per_row"] + 1) / 2) * 0.045
+                db.add(VenueSeat(
+                    venue_sector_id=sector.id,
+                    row=row,
+                    number=number,
+                    geometry={
+                        "angle": round(angle, 4),
+                        "radius": round(row_radius, 4),
+                        "row_depth": row_index,
+                    },
+                ))
+
+
+def update_template(db: Session, venue_id: int, template_data: VenueTemplateCreate):
+    venue = db.get(Venue, venue_id)
+    if venue is None or venue.key != template_data.key:
+        return None
+
+    definitions = _template_sector_definitions(template_data.sector_groups)
+    current_sectors = db.scalars(
+        select(VenueSector).where(VenueSector.venue_id == venue.id)
+    ).all()
+    current_by_code = {sector.code: sector for sector in current_sectors}
+    requested_by_code = {item["code"]: item for item in definitions}
+    current_shapes = {
+        sector_id: (row_count, seats_per_row)
+        for sector_id, row_count, seats_per_row in db.execute(
+            select(
+                VenueSeat.venue_sector_id,
+                func.count(func.distinct(VenueSeat.row)),
+                func.max(VenueSeat.number),
+            )
+            .join(VenueSector, VenueSector.id == VenueSeat.venue_sector_id)
+            .where(VenueSector.venue_id == venue.id)
+            .group_by(VenueSeat.venue_sector_id)
+        ).all()
+    }
+    structure_changed = set(current_by_code) != set(requested_by_code)
+    if not structure_changed:
+        structure_changed = any(
+            current_shapes.get(current_by_code[code].id, (0, 0))
+            != (definition["row_count"], definition["seats_per_row"])
+            for code, definition in requested_by_code.items()
+        )
+
+    template_is_used = db.scalar(
+        select(EventSeat.id)
+        .join(VenueSeat, VenueSeat.id == EventSeat.venue_seat_id)
+        .join(VenueSector, VenueSector.id == VenueSeat.venue_sector_id)
+        .where(VenueSector.venue_id == venue.id)
+        .limit(1)
+    ) is not None
+    if structure_changed and template_is_used:
+        return False
+
+    try:
+        venue.name = template_data.name
+        venue.category = template_data.category
+        venue.description = template_data.description
+        venue.map_type = template_data.map_type
+        venue.canvas_width = template_data.canvas_width
+        venue.canvas_height = template_data.canvas_height
+        venue.court_geometry = {
+            "shape": "basketball-court" if "basketball" in template_data.map_type else "field"
+        }
+
+        if structure_changed:
+            sector_ids = select(VenueSector.id).where(VenueSector.venue_id == venue.id)
+            db.execute(delete(VenueSeat).where(VenueSeat.venue_sector_id.in_(sector_ids)))
+            db.execute(delete(VenueSector).where(VenueSector.venue_id == venue.id))
+            db.flush()
+            _insert_template_sectors(db, venue, definitions)
+        else:
+            for definition in definitions:
+                sector = current_by_code[definition["code"]]
+                sector.name = definition["name"]
+                sector.tier = definition["tier"]
+                sector.sort_order = definition["sort_order"]
+                sector.default_price_cents = definition["price_cents"]
+                sector.geometry = definition["geometry"]
 
         db.commit()
         db.refresh(venue)

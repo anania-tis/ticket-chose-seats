@@ -34,6 +34,7 @@ let activeSectorName = null;
 let activeEventId = null;
 let activeEventUsesTemplate = false;
 let eventTemplates = [];
+let editingVenueTemplateId = null;
 
 // Controlo da reconexão WebSocket
 let reconnectTimer = null;
@@ -172,12 +173,139 @@ function updateTemplateCapacitySummary() {
         capacity += count * value("row_count") * value("seats_per_row");
     });
     templateCapacitySummary.textContent = `${sectorCount} sectores · ${capacity.toLocaleString("pt-PT")} lugares gerados`;
+    renderTemplatePreview();
+}
+
+
+function renderTemplatePreview() {
+    const preview = document.getElementById("template-preview");
+    const previewSummary = document.getElementById("template-preview-summary");
+    if (!preview || !templateSectorGroups) return;
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.setAttribute("viewBox", "0 0 1200 900");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Planta de pré-visualização do template");
+    const groupConfigs = [...templateSectorGroups.querySelectorAll(".template-sector-group")].map(group => {
+        const value = field => group.querySelector(`[data-template-field="${field}"]`).value;
+        return {
+            code: value("code_prefix").trim() || "S",
+            name: value("name_prefix").trim() || "Sector",
+            tier: value("tier") || "lower",
+            count: Math.max(0, Math.min(32, Number(value("count")) || 0)),
+            rows: Math.max(0, Math.min(26, Number(value("row_count")) || 0)),
+            seatsPerRow: Math.max(0, Math.min(64, Number(value("seats_per_row")) || 0)),
+        };
+    }).filter(group => group.count > 0);
+    const layout = {
+        lower: [245, 335, "#87a2e9"],
+        middle: [325, 425, "#708cdb"],
+        upper: [415, 515, "#5874c6"],
+        vip: [525, 600, "#344d99"],
+    };
+    const tierCounts = groupConfigs.reduce((counts, group) => {
+        counts[group.tier] = (counts[group.tier] || 0) + group.count;
+        return counts;
+    }, {});
+    const tierSeen = {};
+    let totalSeats = 0;
+    groupConfigs.forEach(group => { totalSeats += group.count * group.rows * group.seatsPerRow; });
+    const sampleEvery = Math.max(1, Math.ceil(totalSeats / 3500));
+    let seatIndex = 0;
+    const mapPoint = (radius, angle) => {
+        const radians = angle * Math.PI / 180;
+        return [600 + Math.cos(radians) * radius, 450 + Math.sin(radians) * radius * .72];
+    };
+    const addSvg = (parent, tag, attrs) => {
+        const element = document.createElementNS(svgNs, tag);
+        Object.entries(attrs).forEach(([name, value]) => element.setAttribute(name, value));
+        parent.appendChild(element);
+        return element;
+    };
+
+    addSvg(svg, "ellipse", { cx: 600, cy: 450, rx: 602, ry: 434, fill: "#f1f5f9", stroke: "#ffffff", "stroke-width": 24 });
+    for (const group of groupConfigs) {
+        const ringLayout = layout[group.tier] || layout.lower;
+        const [inner, outer, color] = ringLayout;
+        const tierCount = tierCounts[group.tier] || group.count;
+        for (let localIndex = 0; localIndex < group.count; localIndex += 1) {
+            const ringIndex = tierSeen[group.tier] || 0;
+            tierSeen[group.tier] = ringIndex + 1;
+            const step = 360 / tierCount;
+            const start = -90 + ringIndex * step + 1.5;
+            const end = -90 + (ringIndex + 1) * step - 1.5;
+            const points = [mapPoint(inner, start), mapPoint(outer, start), mapPoint(outer, end), mapPoint(inner, end)];
+            const path = addSvg(svg, "path", {
+                d: `M ${points.map(point => point.join(" ")).join(" L ")} Z`,
+                fill: color,
+                stroke: "#f8fafc",
+                "stroke-width": 4,
+            });
+            const middleAngle = (start + end) / 2;
+            const labelPoint = mapPoint((inner + outer) / 2, middleAngle);
+            const label = addSvg(svg, "text", {
+                x: labelPoint[0],
+                y: labelPoint[1] + 5,
+                "text-anchor": "middle",
+                fill: "#ffffff",
+                "font-size": 17,
+                "font-weight": 700,
+                "pointer-events": "none",
+            });
+            label.textContent = `${group.code}${String(localIndex + 1).padStart(2, "0")}`;
+
+            const halfSpan = (end - start) / 2 * Math.PI / 180;
+            const tangentX = -Math.sin(middleAngle * Math.PI / 180);
+            const tangentY = Math.cos(middleAngle * Math.PI / 180) * .72;
+            for (let rowIndex = 0; rowIndex < group.rows; rowIndex += 1) {
+                const rowInset = Math.min(7, (outer - inner) / Math.max(group.rows, 1) * .55);
+                const radius = inner + rowInset + Math.max(0, outer - inner - rowInset * 2) * ((rowIndex + .5) / Math.max(group.rows, 1));
+                for (let number = 0; number < group.seatsPerRow; number += 1) {
+                    seatIndex += 1;
+                    if (seatIndex % sampleEvery !== 0) continue;
+                    const width = radius * Math.tan(halfSpan) * .94;
+                    const tangent = width * (2 * ((number + .5) / group.seatsPerRow) - 1);
+                    addSvg(svg, "circle", {
+                        cx: 600 + Math.cos(middleAngle * Math.PI / 180) * radius + tangentX * tangent,
+                        cy: 450 + Math.sin(middleAngle * Math.PI / 180) * radius * .72 + tangentY * tangent,
+                        r: 4,
+                        fill: "#22c55e",
+                        stroke: "#ffffff",
+                        "stroke-width": 1.2,
+                    });
+                }
+            }
+        }
+    }
+
+    const isBasketball = document.getElementById("template-map-type").value === "basketball-arena";
+    addSvg(svg, "rect", {
+        x: 390, y: 325, width: 420, height: 250, rx: 12,
+        fill: isBasketball ? "#d89b61" : "#4b8b63",
+        stroke: "#ffffff", "stroke-width": 7,
+    });
+    addSvg(svg, "line", { x1: 600, y1: 325, x2: 600, y2: 575, stroke: "#ffffff", "stroke-width": 5 });
+    addSvg(svg, "circle", { cx: 600, cy: 450, r: 45, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
+    if (isBasketball) {
+        addSvg(svg, "circle", { cx: 430, cy: 450, r: 55, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
+        addSvg(svg, "circle", { cx: 770, cy: 450, r: 55, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
+    } else {
+        addSvg(svg, "rect", { x: 390, y: 385, width: 62, height: 130, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
+        addSvg(svg, "rect", { x: 748, y: 385, width: 62, height: 130, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
+    }
+    preview.replaceChildren(svg);
+    previewSummary.textContent = `${groupConfigs.reduce((total, group) => total + group.count, 0)} sectores · ${totalSeats.toLocaleString("pt-PT")} lugares · distribuição ilustrativa por anel`;
 }
 
 
 function resetTemplateBuilder() {
     templateForm.reset();
+    editingVenueTemplateId = null;
     document.getElementById("template-key").dataset.edited = "false";
+    templateKeyInput.disabled = false;
+    document.getElementById("save-template-button").textContent = "Guardar template";
+    document.getElementById("reset-template-form").textContent = "Limpar";
     templateSectorGroups.replaceChildren();
     addTemplateSectorGroup({
         code_prefix: "L", name_prefix: "Anel inferior", tier: "lower",
@@ -185,6 +313,45 @@ function resetTemplateBuilder() {
     });
     templateMessage.textContent = "";
     templateMessage.removeAttribute("data-type");
+}
+
+
+function editVenueTemplate(template) {
+    editingVenueTemplateId = template.id;
+    templateNameInput.value = template.name;
+    templateKeyInput.value = template.key;
+    templateKeyInput.dataset.edited = "true";
+    templateKeyInput.disabled = true;
+    document.getElementById("template-category").value = template.category;
+    document.getElementById("template-map-type").value = template.map_type;
+    document.getElementById("template-description").value = template.description || "";
+    document.getElementById("save-template-button").textContent = "Guardar alterações";
+    document.getElementById("reset-template-form").textContent = "Cancelar edição";
+    templateSectorGroups.replaceChildren();
+
+    const groups = new Map();
+    template.sectors.forEach(sector => {
+        const codePrefix = sector.code.replace(/\d+$/, "") || sector.code;
+        const namePrefix = sector.name.replace(/\s+\d+$/, "") || sector.name;
+        const signature = [codePrefix, namePrefix, sector.tier, sector.row_count, sector.seats_per_row, sector.price_cents].join("|");
+        const group = groups.get(signature) || {
+            code_prefix: codePrefix,
+            name_prefix: namePrefix,
+            tier: sector.tier,
+            count: 0,
+            row_count: sector.row_count,
+            seats_per_row: sector.seats_per_row,
+            price_kz: sector.price_cents / 100,
+        };
+        group.count += 1;
+        groups.set(signature, group);
+    });
+    [...groups.values()].forEach(addTemplateSectorGroup);
+    updateTemplateCapacitySummary();
+    templateMessage.textContent = `A editar “${template.name}”. Os preços alterados passam a ser o padrão para eventos futuros.`;
+    templateMessage.dataset.type = "info";
+    document.getElementById("template-management").scrollIntoView({ behavior: "smooth", block: "start" });
+    templateNameInput.focus();
 }
 
 
@@ -220,7 +387,12 @@ async function loadVenueTemplates() {
             document.getElementById("event-management").scrollIntoView({ behavior: "smooth", block: "start" });
             eventTemplateSelect.focus();
         });
-        card.append(title, summary, detail, useButton);
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "button-secondary";
+        editButton.textContent = "Editar template";
+        editButton.addEventListener("click", () => editVenueTemplate(template));
+        card.append(title, summary, detail, useButton, editButton);
         venueTemplateList.appendChild(card);
     });
 }
@@ -944,7 +1116,9 @@ document.getElementById("template-category").addEventListener("change", event =>
         : event.target.value === "stadium"
             ? "stadium-bowl"
             : "arena-bowl";
+    renderTemplatePreview();
 });
+document.getElementById("template-map-type").addEventListener("change", renderTemplatePreview);
 document.getElementById("open-template-manager").addEventListener("click", () => {
     document.getElementById("template-management").scrollIntoView({ behavior: "smooth", block: "start" });
     templateNameInput.focus();
@@ -978,21 +1152,28 @@ templateForm.addEventListener("submit", async event => {
 
     try {
         document.getElementById("save-template-button").disabled = true;
-        templateMessage.textContent = "A gerar sectores e lugares do template...";
+        const isEditing = editingVenueTemplateId !== null;
+        templateMessage.textContent = isEditing
+            ? "A guardar configurações do template..."
+            : "A gerar sectores e lugares do template...";
         templateMessage.removeAttribute("data-type");
-        await apiRequest("/venues/templates", {
-            method: "POST",
+        await apiRequest(isEditing ? `/venues/templates/${editingVenueTemplateId}` : "/venues/templates", {
+            method: isEditing ? "PUT" : "POST",
             body: JSON.stringify(payload),
         });
         await loadEventTemplates();
         await loadVenueTemplates();
-        eventTemplateSelect.value = payload.key;
+        eventTemplateSelect.value = payload.key === "basketball-arena-fedexforum"
+            ? "basketball-arena"
+            : payload.key;
         const capacity = payload.sector_groups.reduce(
             (total, group) => total + group.count * group.row_count * group.seats_per_row,
             0,
         );
         resetTemplateBuilder();
-        templateMessage.textContent = `Template “${payload.name}” criado com ${capacity.toLocaleString("pt-PT")} lugares. Já está selecionado no formulário do evento.`;
+        templateMessage.textContent = isEditing
+            ? `Template “${payload.name}” atualizado. Os eventos existentes mantêm a disponibilidade e os preços já configurados.`
+            : `Template “${payload.name}” criado com ${capacity.toLocaleString("pt-PT")} lugares. Já está selecionado no formulário do evento.`;
         templateMessage.dataset.type = "success";
     } catch (error) {
         templateMessage.textContent = error.message;

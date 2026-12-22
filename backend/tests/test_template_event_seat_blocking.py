@@ -16,7 +16,7 @@ from app.modules.seats.controller import (
     unblock_event_seat,
 )
 from app.modules.venues.models import EventSeat, Venue, VenueSeat, VenueSector
-from app.modules.venues.controller import create_template, get_templates
+from app.modules.venues.controller import create_template, get_templates, update_template
 from app.modules.venues.schemas import VenueTemplateCreate
 
 
@@ -183,3 +183,57 @@ def test_admin_template_configuration_creates_event_ready_sectors_and_prices(tem
         EventSeat.event_id == event["id"],
         EventSeat.price_cents == 175000,
     ).count() == 6
+
+    updated_template = VenueTemplateCreate(
+        key="arena-configurada",
+        name="Arena Configurada Renovada",
+        category="basketball",
+        description="Preços padrão revistos",
+        map_type="basketball-arena",
+        sector_groups=[
+            {
+                "code_prefix": "L",
+                "name_prefix": "Anel inferior",
+                "tier": "lower",
+                "count": 2,
+                "row_count": 3,
+                "seats_per_row": 4,
+                "price_cents": 110000,
+            },
+            {
+                "code_prefix": "V",
+                "name_prefix": "VIP",
+                "tier": "vip",
+                "count": 1,
+                "row_count": 2,
+                "seats_per_row": 3,
+                "price_cents": 190000,
+            },
+        ],
+    )
+    assert update_template(db, venue.id, updated_template).name == "Arena Configurada Renovada"
+    revised_summary = next(item for item in get_templates(db) if item["id"] == venue.id)
+    assert [sector["price_cents"] for sector in revised_summary["sectors"]] == [110000, 110000, 190000]
+    assert db.query(EventSeat).filter(
+        EventSeat.event_id == event["id"],
+        EventSeat.price_cents == 99000,
+    ).count() == 24
+
+    changed_structure = VenueTemplateCreate(
+        key="arena-configurada",
+        name="Arena Configurada Renovada",
+        category="basketball",
+        map_type="basketball-arena",
+        sector_groups=[
+            {
+                "code_prefix": "L",
+                "name_prefix": "Anel inferior",
+                "tier": "lower",
+                "count": 2,
+                "row_count": 3,
+                "seats_per_row": 5,
+                "price_cents": 110000,
+            },
+        ],
+    )
+    assert update_template(db, venue.id, changed_structure) is False
