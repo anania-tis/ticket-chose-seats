@@ -961,7 +961,15 @@ function renderTemplateMapV2() {
         const openSector = () => {
             if (arenaWasDragged) { arenaWasDragged = false; return; }
             focusedSectorId = sector.id;
-            arenaZoom = Math.max(arenaZoom, 1.2);
+            arenaZoom = 1.6;
+            const canvasWidth = canvas.clientWidth || 760;
+            const canvasHeight = canvas.clientHeight || 650;
+            if (sector.geometry?.cx !== undefined) {
+                arenaPan = {
+                    x: canvasWidth / 2 - ((sector.geometry.cx / 1200) * canvasWidth * arenaZoom),
+                    y: canvasHeight / 2 - ((sector.geometry.cy / 900) * canvasHeight * arenaZoom),
+                };
+            }
             renderSeatMap();
         };
         group.addEventListener("click", openSector);
@@ -1016,7 +1024,7 @@ function renderTemplateMapV2() {
 
     arena.appendChild(canvas);
 
-    if (focusedSector) {
+    if (false && focusedSector) {
         const detail = document.createElement("section");
         detail.className = "sector-detail-panel";
         const back = document.createElement("button");
@@ -1094,7 +1102,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         const title = document.createElementNS(svgNs, "title");
         title.textContent = `${sector.name} · ${formatPrice(sector.price_cents)}`;
         group.appendChild(title);
-        if (showSeats) {
+        if (showSeats && (!focusedSector || isFocused)) {
             const rows = sector.rows || [];
             rows.forEach((row, rowIndex) => {
                 const radius = inner + 10 + ((outer - inner - 20) * rowIndex / Math.max(1, rows.length - 1));
@@ -1122,7 +1130,15 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         const openSector = () => {
             if (arenaWasDragged) { arenaWasDragged = false; return; }
             focusedSectorId = sector.id;
-            arenaZoom = Math.max(arenaZoom, 1.2);
+            arenaZoom = 1.6;
+            const canvasWidth = canvas.clientWidth || 760;
+            const canvasHeight = canvas.clientHeight || 650;
+            if (sector.geometry?.cx !== undefined) {
+                arenaPan = {
+                    x: canvasWidth / 2 - ((sector.geometry.cx / 1200) * canvasWidth * arenaZoom),
+                    y: canvasHeight / 2 - ((sector.geometry.cy / 900) * canvasHeight * arenaZoom),
+                };
+            }
             renderSeatMap();
         };
         group.addEventListener("click", openSector);
@@ -1170,6 +1186,20 @@ function renderTemplateMapV3() {
     toolbar.querySelector('[data-zoom="in"]').addEventListener("click", () => changeZoom(.1));
 
     if (focusedSector) {
+        const backToArena = document.createElement("button");
+        backToArena.type = "button";
+        backToArena.className = "map-focus-back";
+        backToArena.textContent = "← Voltar à arena";
+        backToArena.addEventListener("click", () => {
+            focusedSectorId = null;
+            arenaZoom = 1;
+            arenaPan = { x: 0, y: 0 };
+            renderSeatMap();
+        });
+        arena.insertBefore(backToArena, arena.firstChild);
+    }
+
+    if (false && focusedSector) {
         const detailView = document.createElement("section");
         detailView.className = "sector-focus-view";
         const header = document.createElement("div");
@@ -1318,7 +1348,7 @@ function renderTemplateMapV3() {
     viewport.appendChild(canvas);
     arena.appendChild(viewport);
 
-    if (focusedSector) {
+    if (false && focusedSector) {
         const detail = document.createElement("section");
         detail.className = "sector-detail-panel";
         const back = document.createElement("button");

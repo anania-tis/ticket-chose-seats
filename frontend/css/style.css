@@ -146,6 +146,7 @@ select {
 .map-state-dot.selected { background: #f59e0b; }
 .map-state-dot.sold { background: #ef4444; }
 .map-state-dot.blocked { background: #64748b; }
+.map-focus-back { margin: 0 0 8px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; color: #1e3a8a; font-weight: 700; cursor: pointer; }
 
 .map-zoom {
     display: inline-flex;
