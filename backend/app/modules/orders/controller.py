@@ -18,6 +18,7 @@ from app.modules.orders.models import Order
 from app.modules.tickets.models import Ticket
 
 from app.modules.outbox.service import record_seat_update
+from app.modules.venues.models import EventSeat, VenueSeat, VenueSector
 
 class OrderError(Exception):
     pass
@@ -52,19 +53,31 @@ def generate_ticket_qr(ticket_code: str) -> str:
 
 def get_ticket_details(db: Session, order_id: uuid.UUID):
     statement = (
-        select(Ticket, Order, Event, Seat, Sector)
+        select(Ticket, Order, Event)
         .join(Order, Ticket.order_id == Order.id)
         .join(Event, Order.event_id == Event.id)
-        .join(Seat, Ticket.seat_id == Seat.id)
-        .join(Sector, Seat.sector_id == Sector.id)
         .where(Ticket.order_id == order_id)
         .order_by(Ticket.created_at)
     )
 
     rows = db.execute(statement).all()
-
-    return [
-        {
+    result = []
+    for ticket, order, event in rows:
+        if ticket.event_seat_id:
+            physical = db.execute(
+                select(VenueSeat, VenueSector)
+                .join(VenueSector, VenueSeat.venue_sector_id == VenueSector.id)
+                .join(EventSeat, EventSeat.venue_seat_id == VenueSeat.id)
+                .where(EventSeat.id == ticket.event_seat_id)
+            ).first()
+            seat, sector = physical
+        else:
+            seat, sector = db.execute(
+                select(Seat, Sector)
+                .join(Sector, Seat.sector_id == Sector.id)
+                .where(Seat.id == ticket.seat_id)
+            ).one()
+        result.append({
             "id": ticket.id,
             "code": ticket.code,
             "qr_code": generate_ticket_qr(ticket.code),
@@ -77,9 +90,8 @@ def get_ticket_details(db: Session, order_id: uuid.UUID):
             "price_cents": ticket.price_cents,
             "buyer_name": order.buyer_name,
             "created_at": ticket.created_at,
-        }
-        for ticket, order, event, seat, sector in rows
-    ]
+        })
+    return result
 
 
 def create_order(db: Session, order_data):
@@ -103,7 +115,26 @@ def create_order(db: Session, order_data):
                 "Tickets cannot be sold after the event starts"
             )
 
-        seat_rows = db.execute(
+        if event.venue_id:
+            seat_rows = db.execute(
+                select(EventSeat, VenueSeat, VenueSector)
+                .join(VenueSeat, EventSeat.venue_seat_id == VenueSeat.id)
+                .join(VenueSector, VenueSeat.venue_sector_id == VenueSector.id)
+                .where(
+                    EventSeat.id.in_(order_data.seat_ids),
+                    EventSeat.event_id == order_data.event_id
+                )
+                .order_by(EventSeat.id)
+                .with_for_update(of=EventSeat)
+            ).all()
+            if len(seat_rows) != len(order_data.seat_ids):
+                raise SeatsUnavailableError("One or more seats do not belong to this event")
+            for event_seat, venue_seat, sector in seat_rows:
+                if event_seat.status != "FREE":
+                    raise SeatsUnavailableError("One or more seats are no longer available")
+            total_cents = sum(sector.default_price_cents for _, _, sector in seat_rows)
+        else:
+            seat_rows = db.execute(
             select(Seat, Sector)
             .join(Sector, Seat.sector_id == Sector.id)
             .where(
@@ -112,23 +143,16 @@ def create_order(db: Session, order_data):
             )
             .order_by(Seat.id)
             .with_for_update(of=Seat)
-        ).all()
+            ).all()
 
-        if len(seat_rows) != len(order_data.seat_ids):
-            raise SeatsUnavailableError(
-                "One or more seats do not belong to this event"
-            )
+            if len(seat_rows) != len(order_data.seat_ids):
+                raise SeatsUnavailableError("One or more seats do not belong to this event")
 
-        for seat, sector in seat_rows:
-            if seat.status != "FREE":
-                raise SeatsUnavailableError(
-                    "One or more seats are no longer available"
-                )
+            for seat, sector in seat_rows:
+                if seat.status != "FREE":
+                    raise SeatsUnavailableError("One or more seats are no longer available")
 
-        total_cents = sum(
-            sector.price_cents
-            for seat, sector in seat_rows
-        )
+            total_cents = sum(sector.price_cents for seat, sector in seat_rows)
 
         order = Order(
             code=f"ORD-{uuid.uuid4().hex[:12].upper()}",
@@ -142,22 +166,22 @@ def create_order(db: Session, order_data):
         db.add(order)
         db.flush()
 
-        for seat, sector in seat_rows:
-            seat.status = "SOLD"
-
-            ticket = Ticket(
-            code=str(uuid.uuid4()).upper(),
-                order_id=order.id,
-                seat_id=seat.id,
-                price_cents=sector.price_cents
-            )
+        for row in seat_rows:
+            if event.venue_id:
+                event_seat, venue_seat, sector = row
+                event_seat.status = "SOLD"
+                ticket = Ticket(code=str(uuid.uuid4()).upper(), order_id=order.id, event_seat_id=event_seat.id, price_cents=sector.default_price_cents)
+            else:
+                seat, sector = row
+                seat.status = "SOLD"
+                ticket = Ticket(code=str(uuid.uuid4()).upper(), order_id=order.id, seat_id=seat.id, price_cents=sector.price_cents)
 
             db.add(ticket)
 
         record_seat_update(
             db,
             event_id=event.id,
-            seat_ids=[seat.id for seat, sector in seat_rows]
+            seat_ids=[row[0].id for row in seat_rows]
         )
 
         db.commit()

@@ -7,6 +7,7 @@ from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
 from app.modules.orders.models import Order
 from app.modules.tickets.models import Ticket
+from app.modules.venues.models import EventSeat
 
 
 def get_event_statistics(db: Session, event_id: int):
@@ -15,16 +16,21 @@ def get_event_statistics(db: Session, event_id: int):
     if event is None:
         return None
 
-    seat_counts = (
-        db.query(
-            Seat.status,
-            func.count(Seat.id)
+    if event.venue_id:
+        seat_counts = (
+            db.query(EventSeat.status, func.count(EventSeat.id))
+            .filter(EventSeat.event_id == event_id)
+            .group_by(EventSeat.status)
+            .all()
         )
-        .join(Sector, Seat.sector_id == Sector.id)
-        .filter(Sector.event_id == event_id)
-        .group_by(Seat.status)
-        .all()
-    )
+    else:
+        seat_counts = (
+            db.query(Seat.status, func.count(Seat.id))
+            .join(Sector, Seat.sector_id == Sector.id)
+            .filter(Sector.event_id == event_id)
+            .group_by(Seat.status)
+            .all()
+        )
 
     counts = {
         "FREE": 0,

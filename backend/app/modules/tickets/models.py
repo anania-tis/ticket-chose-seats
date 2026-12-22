@@ -45,10 +45,16 @@ class Ticket(Base):
         index=True
     )
 
-    seat_id: Mapped[int] = mapped_column(
+    seat_id: Mapped[int | None] = mapped_column(
         ForeignKey("seats.id", ondelete="RESTRICT"),
+        unique=False,
+        nullable=True
+    )
+
+    event_seat_id: Mapped[int | None] = mapped_column(
+        ForeignKey("event_seats.id", ondelete="RESTRICT"),
         unique=True,
-        nullable=False
+        nullable=True
     )
 
     price_cents: Mapped[int] = mapped_column(

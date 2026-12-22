@@ -20,6 +20,7 @@ class EventCreate(EventBase):
 
 class EventResponse(EventBase):
     id: int
+    venue_id: int | None = None
 
     model_config = {"from_attributes": True}
 

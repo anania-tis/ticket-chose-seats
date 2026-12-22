@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -41,4 +41,10 @@ class Event(Base):
         nullable=False,
         default="classic-seating",
         server_default="classic-seating"
+    )
+
+    venue_id: Mapped[int | None] = mapped_column(
+        ForeignKey("venues.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True
     )

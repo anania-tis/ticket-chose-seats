@@ -38,6 +38,9 @@ class SectorResponse(BaseModel):
     event_id: int
     name: str
     price_cents: int
+    code: str | None = None
+    tier: str | None = None
+    geometry: dict | None = None
 
     model_config = {"from_attributes": True}
 

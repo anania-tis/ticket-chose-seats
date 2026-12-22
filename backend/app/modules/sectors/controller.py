@@ -6,6 +6,7 @@ from app.modules.events.models import Event
 from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
 from app.modules.sectors.schemas import SectorCreate
+from app.modules.venues.models import EventSeat, VenueSeat, VenueSector
 
 
 def create_sector_with_seats(db: Session, sector_data: SectorCreate):
@@ -46,6 +47,35 @@ def create_sector_with_seats(db: Session, sector_data: SectorCreate):
 
 
 def get_sectors_by_event(db: Session, event_id: int):
+    event = db.get(Event, event_id)
+
+    if event and event.venue_id:
+        rows = db.execute(
+            select(VenueSector)
+            .where(VenueSector.venue_id == event.venue_id)
+            .order_by(VenueSector.sort_order)
+        ).scalars().all()
+        prices = dict(db.execute(
+            select(VenueSector.id, EventSeat.price_cents)
+            .join(VenueSeat, VenueSeat.venue_sector_id == VenueSector.id)
+            .join(EventSeat, EventSeat.venue_seat_id == VenueSeat.id)
+            .where(EventSeat.event_id == event_id)
+            .where(VenueSector.venue_id == event.venue_id)
+            .distinct(VenueSector.id)
+        ).all())
+        return [
+            {
+                "id": sector.id,
+                "event_id": event_id,
+                "name": sector.name,
+                "price_cents": prices.get(sector.id, sector.default_price_cents),
+                "code": sector.code,
+                "tier": sector.tier,
+                "geometry": sector.geometry,
+            }
+            for sector in rows
+        ]
+
     statement = (
         select(Sector)
         .where(Sector.event_id == event_id)

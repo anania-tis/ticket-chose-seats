@@ -244,8 +244,8 @@ select {
     position: absolute;
     z-index: 3;
     width: 112px;
-    min-height: 88px;
-    padding: 8px 7px;
+    min-height: 0;
+    padding: 6px 5px;
     border: 1px solid #dfe5f5;
     border-radius: 10px;
     background: linear-gradient(145deg, #9bb1ed, #819ce3);

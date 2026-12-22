@@ -44,6 +44,21 @@ def get_seats_by_sector(
     return result
 
 
+@router.get(
+    "/event/{event_id}/sector/{sector_id}",
+    response_model=SectorSeatsResponse
+)
+def get_event_seats_by_sector(
+    event_id: int,
+    sector_id: int,
+    db: Session = Depends(get_db)
+):
+    result = controller.get_event_seats_by_sector(db, event_id, sector_id)
+    if result is None or not result["rows"]:
+        raise HTTPException(status_code=404, detail="Sector not found")
+    return result
+
+
 @router.patch("/{seat_id}/block")
 def block_seat(
     seat_id: int,

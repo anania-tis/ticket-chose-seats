@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
+from app.modules.venues.models import EventSeat, VenueSeat, VenueSector
 
 from app.modules.outbox.service import record_seat_update
 
@@ -49,6 +50,32 @@ def get_seats_by_sector(db: Session, sector_id: int):
                 "seats": row_seats
             }
             for row, row_seats in rows.items()
+        ]
+    }
+
+
+def get_event_seats_by_sector(db: Session, event_id: int, sector_id: int):
+    statement = (
+        select(EventSeat, VenueSeat)
+        .join(VenueSeat, EventSeat.venue_seat_id == VenueSeat.id)
+        .where(
+            EventSeat.event_id == event_id,
+            VenueSeat.venue_sector_id == sector_id
+        )
+        .order_by(VenueSeat.row, VenueSeat.number)
+    )
+    rows = {}
+    for event_seat, venue_seat in db.execute(statement).all():
+        rows.setdefault(venue_seat.row, []).append({
+            "id": event_seat.id,
+            "number": venue_seat.number,
+            "status": event_seat.status,
+        })
+    return {
+        "sector_id": sector_id,
+        "rows": [
+            {"row": row, "seats": seats}
+            for row, seats in rows.items()
         ]
     }
 
