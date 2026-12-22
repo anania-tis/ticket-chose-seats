@@ -1068,8 +1068,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         ? Math.max(360, Math.min(520, canvasWidth * 1.42))
         : 650);
     const svgScale = Math.min(canvasWidth / 1200, canvasHeight / 900);
-    const seatScreenRadius = Math.min(7, 2.15 * arenaZoom);
-    const seatRadius = seatScreenRadius / (svgScale * arenaZoom);
+    const maxSeatScreenRadius = Math.min(7, 2.15 * arenaZoom);
     const tierLayouts = {
         lower: [245, 335, "#87a2e9"],
         middle: [325, 425, "#708cdb"],
@@ -1138,6 +1137,10 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
                 const radius = inner + rowInset + rowDepth * ((rowIndex + .5) / Math.max(rows.length, 1));
                 const seats = row.seats || [];
                 const halfRowWidth = radius * Math.tan(halfSectorAngle) * .94;
+                const seatSpacing = seats.length
+                    ? (halfRowWidth * 2 / seats.length) * svgScale * arenaZoom
+                    : maxSeatScreenRadius * 2;
+                const seatRadius = Math.min(maxSeatScreenRadius, seatSpacing * .4) / (svgScale * arenaZoom);
                 seats.forEach((seat, seatIndex) => {
                     const alongRow = seats.length
                         ? -halfRowWidth + ((seatIndex + .5) / seats.length) * halfRowWidth * 2
@@ -1198,6 +1201,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
 function renderTemplateMapV3() {
     const templateKey = currentEvent?.template_key || "basketball-arena";
     const isBasketball = currentEvent?.map_type?.includes("basketball") || templateKey === "basketball-arena" || isBasketballEvent();
+    const isConference = currentEvent?.map_type?.includes("conference");
     const focusedSector = currentSectors.find(
         sector => String(sector.id) === String(focusedSectorId)
     );
@@ -1348,11 +1352,14 @@ function renderTemplateMapV3() {
     }, { passive: false });
 
     const court = document.createElement("div");
-    court.className = `basketball-court ${isBasketball ? "" : "stadium-field"}`;
-    court.innerHTML = `<div class="court-key">${escapeHTML(currentEvent?.venue || "ARENA")}</div>
-        <div class="court-half court-half-left"></div><div class="court-half court-half-right"></div>
-        <div class="court-center-circle"></div><div class="court-center-line"></div>
-        <div class="court-hoop court-hoop-left"></div><div class="court-hoop court-hoop-right"></div>`;
+    court.className = `basketball-court ${isBasketball ? "" : isConference ? "conference-hall" : "stadium-field"}`;
+    const courtName = escapeHTML(currentEvent?.venue || "ARENA");
+    court.innerHTML = isConference
+        ? `<div class="court-key">${courtName}</div><div class="conference-stage"><span>PALCO / ECRÃ</span></div>`
+        : `<div class="court-key">${courtName}</div>
+            <div class="court-half court-half-left"></div><div class="court-half court-half-right"></div>
+            <div class="court-center-circle"></div><div class="court-center-line"></div>
+            <div class="court-hoop court-hoop-left"></div><div class="court-hoop court-hoop-right"></div>`;
     canvas.appendChild(court);
 
     appendArenaSvg(canvas, focusedSector, showSeats);

@@ -282,18 +282,26 @@ function renderTemplatePreview() {
         }
     }
 
-    const isBasketball = document.getElementById("template-map-type").value === "basketball-arena";
+    const mapType = document.getElementById("template-map-type").value;
+    const isBasketball = mapType === "basketball-arena";
+    const isConference = mapType === "conference-hall";
     addSvg(svg, "rect", {
         x: 390, y: 325, width: 420, height: 250, rx: 12,
-        fill: isBasketball ? "#d89b61" : "#4b8b63",
+        fill: isBasketball ? "#d89b61" : isConference ? "#4c3867" : "#4b8b63",
         stroke: "#ffffff", "stroke-width": 7,
     });
-    addSvg(svg, "line", { x1: 600, y1: 325, x2: 600, y2: 575, stroke: "#ffffff", "stroke-width": 5 });
-    addSvg(svg, "circle", { cx: 600, cy: 450, r: 45, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
     if (isBasketball) {
+        addSvg(svg, "line", { x1: 600, y1: 325, x2: 600, y2: 575, stroke: "#ffffff", "stroke-width": 5 });
+        addSvg(svg, "circle", { cx: 600, cy: 450, r: 45, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
         addSvg(svg, "circle", { cx: 430, cy: 450, r: 55, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
         addSvg(svg, "circle", { cx: 770, cy: 450, r: 55, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
+    } else if (isConference) {
+        addSvg(svg, "rect", { x: 475, y: 365, width: 250, height: 170, rx: 10, fill: "#785b92", stroke: "#f8fafc", "stroke-width": 5 });
+        const stageLabel = addSvg(svg, "text", { x: 600, y: 455, "text-anchor": "middle", fill: "#ffffff", "font-size": 25, "font-weight": 800 });
+        stageLabel.textContent = "PALCO";
     } else {
+        addSvg(svg, "line", { x1: 600, y1: 325, x2: 600, y2: 575, stroke: "#ffffff", "stroke-width": 5 });
+        addSvg(svg, "circle", { cx: 600, cy: 450, r: 45, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
         addSvg(svg, "rect", { x: 390, y: 385, width: 62, height: 130, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
         addSvg(svg, "rect", { x: 748, y: 385, width: 62, height: 130, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
     }
@@ -1143,6 +1151,8 @@ document.getElementById("template-category").addEventListener("change", event =>
         ? "basketball-arena"
         : event.target.value === "stadium"
             ? "stadium-bowl"
+            : event.target.value === "conference"
+                ? "conference-hall"
             : "arena-bowl";
     renderTemplatePreview();
 });
