@@ -177,6 +177,19 @@ select {
     transition: transform .2s ease;
 }
 
+.arena-viewport {
+    position: relative;
+    width: 100%;
+    height: 650px;
+    overflow: hidden;
+    border-radius: 14px;
+    cursor: grab;
+}
+
+.arena-viewport:active,
+.arena-canvas.is-panning,
+.arena-canvas.is-panning .arena-sector { cursor: grabbing; }
+
 .arena-canvas::before {
     content: "";
     position: absolute;
@@ -248,6 +261,11 @@ select {
 .arena-sector-name { display: block; margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; }
 .arena-sector small { margin: 2px 0 6px; color: rgba(255,255,255,.85); font-size: 10px; }
 .arena-sector-status { display: block; color: rgba(255,255,255,.9); font-size: 9px; font-style: normal; }
+.arena-sector-seat-rows { display: none; margin-top: 6px; overflow: hidden; }
+.show-seat-detail .arena-sector-seat-rows { display: block; }
+.show-seat-detail.has-focus .arena-sector.is-dimmed .arena-sector-seat-rows { display: none; }
+.arena-seat-row { display: flex; justify-content: center; gap: 2px; margin: 2px 0; }
+.arena-sector-seat-rows .arena-seat { width: 9px; height: 9px; padding: 0; border-width: 1px; border-radius: 50%; font-size: 0; }
 .arena-sector.is-focused { border-color: #fff; box-shadow: 0 0 0 3px #2563eb, 0 10px 22px rgba(37, 99, 235, .28); }
 .arena-sector.is-dimmed { opacity: .38; }
 .arena-seat { width: 31px; height: 31px; padding: 0; border: 2px solid #fff; border-radius: 8px; cursor: pointer; font-size: 10px; font-weight: 700; }
@@ -458,6 +476,7 @@ select {
 
     .map-toolbar { gap: 7px; margin-bottom: 10px; }
     .map-filter { padding: 8px 13px; font-size: 12px; }
+    .arena-viewport { height: min(142vw, 520px); min-height: 360px; }
     .arena-canvas { width: 100%; height: min(142vw, 520px); min-height: 360px; }
     .arena-canvas::before { inset: 30px 5px; border-width: 10px; }
     .basketball-court { width: 48%; height: 23%; }
@@ -466,6 +485,7 @@ select {
     .arena-sector small { margin: 1px 0 4px; font-size: 8px; }
     .arena-sector-seats { gap: 2px; max-height: 24px; }
     .arena-seat { width: 7px; height: 7px; }
+    .arena-sector-seat-rows .arena-seat { width: 6px; height: 6px; }
     .sector-top { top: 2px; width: 42%; }
     .sector-top-right { right: 8%; top: 10%; }
     .sector-right { right: 0; top: 50%; }

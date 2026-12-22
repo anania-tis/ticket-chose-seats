@@ -17,6 +17,8 @@ let reconnectAttempts = 0;
 const selectedSeats = new Map();
 let focusedSectorId = null;
 let arenaZoom = 1;
+let arenaPan = { x: 0, y: 0 };
+let arenaWasDragged = false;
 
 let currentEvent = null;
 let currentSectors = [];
@@ -387,6 +389,7 @@ reconnectAttempts = 0;
     selectedSeats.clear();
     focusedSectorId = null;
     arenaZoom = 1;
+    arenaPan = { x: 0, y: 0 };
 
     currentEvent = null;
     currentSectors = [];
@@ -628,7 +631,7 @@ function renderSeatMap() {
     }
 
     if (usesInfrastructureTemplate()) {
-        renderTemplateMapV2();
+        renderTemplateMapV3();
         return;
     }
 
@@ -938,6 +941,157 @@ function renderTemplateMapV2() {
 }
 
 
+function renderTemplateMapV3() {
+    const templateKey = currentEvent?.template_key || "basketball-arena";
+    const isBasketball = templateKey === "basketball-arena" || isBasketballEvent();
+    const focusedSector = currentSectors.find(
+        sector => String(sector.id) === String(focusedSectorId)
+    );
+    const showSeats = Boolean(focusedSector) || arenaZoom >= 1.2;
+    const arena = document.createElement("div");
+    arena.className = `basketball-arena ${templateKey} ${isBasketball ? "is-basketball" : "is-stadium"}`;
+    arena.setAttribute("aria-label", "Mapa interativo da arena");
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "map-toolbar";
+    toolbar.innerHTML = `
+        <span class="map-filter map-filter-active">${selectedSeats.size || 1} bilhete${selectedSeats.size === 1 ? "" : "s"}</span>
+        <span class="map-filter">Preco</span>
+        <span class="map-filter">Tipo de bilhete</span>
+        <span class="map-zoom" aria-label="Controlo de zoom">
+            <button type="button" data-zoom="out" aria-label="Diminuir zoom">-</button>
+            <strong>${Math.round(arenaZoom * 100)}%</strong>
+            <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>
+        </span>`;
+    arena.appendChild(toolbar);
+
+    const changeZoom = (amount) => {
+        arenaZoom = Math.max(.8, Math.min(1.7, Number((arenaZoom + amount).toFixed(1))));
+        renderSeatMap();
+    };
+    toolbar.querySelector('[data-zoom="out"]').addEventListener("click", () => changeZoom(-.1));
+    toolbar.querySelector('[data-zoom="in"]').addEventListener("click", () => changeZoom(.1));
+
+    const viewport = document.createElement("div");
+    viewport.className = "arena-viewport";
+    viewport.setAttribute("aria-label", "Planta navegavel do recinto");
+
+    const canvas = document.createElement("div");
+    canvas.className = `arena-canvas ${focusedSector ? "has-focus" : "is-overview"} ${showSeats ? "show-seat-detail" : ""}`;
+    canvas.style.transform = `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
+
+    const updatePan = (event) => {
+        arenaPan.x += event.clientX - canvas._dragStartX;
+        arenaPan.y += event.clientY - canvas._dragStartY;
+        canvas._dragStartX = event.clientX;
+        canvas._dragStartY = event.clientY;
+        canvas.style.transform = `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
+    };
+    canvas.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        canvas.setPointerCapture(event.pointerId);
+        canvas._dragStartX = event.clientX;
+        canvas._dragStartY = event.clientY;
+        canvas._dragOriginX = event.clientX;
+        canvas._dragOriginY = event.clientY;
+        canvas.classList.add("is-panning");
+    });
+    canvas.addEventListener("pointermove", event => {
+        if (!canvas.hasPointerCapture(event.pointerId)) return;
+        if (Math.abs(event.clientX - canvas._dragOriginX) > 4 || Math.abs(event.clientY - canvas._dragOriginY) > 4) {
+            arenaWasDragged = true;
+            updatePan(event);
+        }
+    });
+    canvas.addEventListener("pointerup", event => {
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+        canvas.classList.remove("is-panning");
+    });
+    canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        changeZoom(event.deltaY < 0 ? .1 : -.1);
+    }, { passive: false });
+
+    const court = document.createElement("div");
+    court.className = `basketball-court ${isBasketball ? "" : "stadium-field"}`;
+    court.innerHTML = `<div class="court-key">${escapeHTML(currentEvent?.venue || "ARENA")}</div>
+        <div class="court-half court-half-left"></div><div class="court-half court-half-right"></div>
+        <div class="court-center-circle"></div><div class="court-center-line"></div>
+        <div class="court-hoop court-hoop-left"></div><div class="court-hoop court-hoop-right"></div>`;
+    canvas.appendChild(court);
+
+    const positions = ["sector-top", "sector-top-right", "sector-right", "sector-bottom-right", "sector-bottom", "sector-bottom-left", "sector-left", "sector-top-left", "sector-inner-top", "sector-inner-right", "sector-inner-bottom", "sector-inner-left"];
+    currentSectors.forEach((sector, index) => {
+        const allSeats = (sector.rows || []).flatMap(row => row.seats || []);
+        const freeSeats = allSeats.filter(seat => seat.status === "FREE").length;
+        const isFocused = focusedSector && String(focusedSector.id) === String(sector.id);
+        const sectorElement = document.createElement("div");
+        sectorElement.className = `arena-sector ${positions[index % positions.length]} ${isFocused ? "is-focused" : ""} ${focusedSector && !isFocused ? "is-dimmed" : ""}`;
+        sectorElement.tabIndex = 0;
+        sectorElement.setAttribute("role", "button");
+        sectorElement.setAttribute("aria-label", `Abrir sector ${index + 1}, ${sector.name}`);
+        const openSector = () => {
+            if (arenaWasDragged) { arenaWasDragged = false; return; }
+            focusedSectorId = sector.id;
+            arenaZoom = Math.max(arenaZoom, 1.2);
+            renderSeatMap();
+        };
+        sectorElement.addEventListener("click", openSector);
+        sectorElement.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openSector(); }
+        });
+        sectorElement.innerHTML = `<strong>${String(index + 1).padStart(2, "0")}</strong>
+            <span class="arena-sector-name"></span><small>${formatPrice(sector.price_cents)}</small>
+            <em class="arena-sector-status">${freeSeats} disponiveis · ${allSeats.length} lugares</em>`;
+        sectorElement.querySelector(".arena-sector-name").textContent = sector.name;
+
+        const seatRows = document.createElement("div");
+        seatRows.className = "arena-sector-seat-rows";
+        (sector.rows || []).forEach(row => {
+            const rowElement = document.createElement("div");
+            rowElement.className = "arena-seat-row";
+            (row.seats || []).forEach(seat => rowElement.appendChild(createSeatButton(seat, row.row, sector, true)));
+            seatRows.appendChild(rowElement);
+        });
+        sectorElement.appendChild(seatRows);
+        canvas.appendChild(sectorElement);
+    });
+    viewport.appendChild(canvas);
+    arena.appendChild(viewport);
+
+    if (focusedSector) {
+        const detail = document.createElement("section");
+        detail.className = "sector-detail-panel";
+        const back = document.createElement("button");
+        back.type = "button";
+        back.className = "sector-detail-back";
+        back.textContent = "Voltar a planta";
+        back.addEventListener("click", () => { focusedSectorId = null; arenaZoom = 1; arenaPan = { x: 0, y: 0 }; renderSeatMap(); });
+        const title = document.createElement("h3");
+        title.textContent = `${focusedSector.name} - Sector ${String(currentSectors.indexOf(focusedSector) + 1).padStart(2, "0")}`;
+        detail.append(back, title);
+        (focusedSector.rows || []).forEach(row => {
+            const rowElement = document.createElement("div");
+            rowElement.className = "detail-seat-row";
+            const rowLabel = document.createElement("strong");
+            rowLabel.textContent = `Fila ${row.row}`;
+            rowElement.appendChild(rowLabel);
+            (row.seats || []).forEach(seat => rowElement.appendChild(createSeatButton(seat, row.row, focusedSector)));
+            detail.appendChild(rowElement);
+        });
+        arena.appendChild(detail);
+    }
+
+    const hint = document.createElement("p");
+    hint.className = "map-hint";
+    hint.textContent = focusedSector
+        ? "Estados: disponivel, seleccionado, vendido ou bloqueado."
+        : "Aproxime para ver os assentos. Arraste para navegar e clique num sector para abrir os detalhes.";
+    arena.appendChild(hint);
+    seatingMap.appendChild(arena);
+}
+
+
 function createSeatButton(seat, row, sector, compact = false) {
     const button = document.createElement("button");
     const isSelected = selectedSeats.has(seat.id);
@@ -959,7 +1113,10 @@ function createSeatButton(seat, row, sector, compact = false) {
     button.disabled = !isAvailable && !isSelected;
 
     if (isAvailable || isSelected) {
-        button.addEventListener("click", () => toggleSeat(seat, row, sector));
+        button.addEventListener("click", event => {
+            event.stopPropagation();
+            toggleSeat(seat, row, sector);
+        });
     }
     return button;
 }
