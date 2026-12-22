@@ -744,7 +744,7 @@ function isBasketballEvent() {
         currentEvent?.description
     ].filter(Boolean).join(" ").toLocaleLowerCase();
 
-    return /basquet|basket|nba|fedexforum/.test(eventText);
+    return /basquet|basket|nba|fedexforum|kassa event/.test(eventText);
 }
 
 
