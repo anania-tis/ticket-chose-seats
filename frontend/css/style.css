@@ -388,6 +388,40 @@ select {
 .stadium-field .court-hoop-left { left: 9px; width: 16px; }
 .stadium-field .court-hoop-right { right: 9px; width: 16px; }
 
+.conference-hall {
+    border-color: #d8c5e9;
+    background: linear-gradient(145deg, #5e4778, #352a48);
+}
+
+.conference-hall::before,
+.conference-hall::after,
+.conference-hall .court-half,
+.conference-hall .court-center-circle,
+.conference-hall .court-center-line,
+.conference-hall .court-hoop {
+    display: none;
+}
+
+.conference-hall .court-key { color: #fff; }
+
+.conference-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 56%;
+    height: 68%;
+    display: grid;
+    place-items: center;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, .9);
+    border-radius: 8px;
+    background: linear-gradient(145deg, #806399, #604779);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+}
+
 .sector {
     margin-bottom: 28px;
 }
