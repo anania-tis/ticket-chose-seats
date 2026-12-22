@@ -1054,7 +1054,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
     const svg = document.createElementNS(svgNs, "svg");
     svg.classList.add("arena-seating-svg");
     svg.setAttribute("viewBox", "0 0 1200 900");
-    const tiers = { lower: [16, 255, 318, "#87a2e9"], middle: [16, 335, 410, "#708cdb"], upper: [16, 428, 505, "#5874c6"], vip: [8, 525, 590, "#344d99"] };
+    const tiers = { lower: [16, 245, 335, "#87a2e9"], middle: [16, 325, 425, "#708cdb"], upper: [16, 415, 515, "#5874c6"], vip: [8, 525, 600, "#344d99"] };
     const seen = { lower: 0, middle: 0, upper: 0, vip: 0 };
     const point = (radius, angle) => {
         const radians = angle * Math.PI / 180;
@@ -1104,10 +1104,16 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
                     const dot = document.createElementNS(svgNs, "circle");
                     dot.setAttribute("cx", seatPoint[0]);
                     dot.setAttribute("cy", seatPoint[1]);
-                    dot.setAttribute("r", isFocused ? "5" : "3.5");
+                    dot.setAttribute("r", isFocused ? "5.5" : "4.5");
                     dot.classList.add("arena-svg-seat", getSeatClass(seat.status, selectedSeats.has(seat.id)));
+                    dot.setAttribute("role", "button");
+                    dot.setAttribute("tabindex", "0");
+                    dot.setAttribute("aria-label", `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}`);
                     if (seat.status === "FREE" || selectedSeats.has(seat.id)) {
                         dot.addEventListener("click", event => { event.stopPropagation(); toggleSeat(seat, row.row, sector); });
+                        dot.addEventListener("keydown", event => {
+                            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleSeat(seat, row.row, sector); }
+                        });
                     }
                     group.appendChild(dot);
                 });
@@ -1145,6 +1151,10 @@ function renderTemplateMapV3() {
         <span class="map-filter map-filter-active">${selectedSeats.size || 1} bilhete${selectedSeats.size === 1 ? "" : "s"}</span>
         <span class="map-filter">Preco</span>
         <span class="map-filter">Tipo de bilhete</span>
+        <span class="map-state"><i class="map-state-dot free"></i>Livre</span>
+        <span class="map-state"><i class="map-state-dot selected"></i>Selecionado</span>
+        <span class="map-state"><i class="map-state-dot sold"></i>Vendido</span>
+        <span class="map-state"><i class="map-state-dot blocked"></i>Bloqueado</span>
         <span class="map-zoom" aria-label="Controlo de zoom">
             <button type="button" data-zoom="out" aria-label="Diminuir zoom">-</button>
             <strong>${Math.round(arenaZoom * 100)}%</strong>
@@ -1175,6 +1185,7 @@ function renderTemplateMapV3() {
         canvas.style.transform = `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
     };
     canvas.addEventListener("pointerdown", event => {
+        if (event.target.closest?.(".arena-svg-seat")) return;
         if (event.button !== 0) return;
         canvas.setPointerCapture(event.pointerId);
         canvas._dragStartX = event.clientX;

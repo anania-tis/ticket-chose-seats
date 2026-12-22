@@ -140,6 +140,13 @@ select {
     color: #fff;
 }
 
+.map-state { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: #475569; font-size: 12px; font-weight: 700; }
+.map-state-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.map-state-dot.free { background: #22c55e; }
+.map-state-dot.selected { background: #f59e0b; }
+.map-state-dot.sold { background: #ef4444; }
+.map-state-dot.blocked { background: #64748b; }
+
 .map-zoom {
     display: inline-flex;
     align-items: center;
@@ -224,10 +231,11 @@ select {
     stroke: rgba(27, 49, 111, .3);
     stroke-width: 2px;
 }
-.arena-svg-seat { stroke: #ffffff; stroke-width: 2px; }
-.arena-svg-seat.free { fill: #f8fbff; }
-.arena-svg-seat.selected { fill: #f59e0b; stroke-width: 3px; }
-.arena-svg-seat.sold, .arena-svg-seat.blocked { fill: #737b8d; }
+.arena-svg-seat { stroke: #ffffff; stroke-width: 1.5px; pointer-events: all; }
+.arena-svg-seat.free { fill: #22c55e; cursor: pointer; }
+.arena-svg-seat.selected { fill: #f59e0b; stroke: #78350f; stroke-width: 2.5px; cursor: pointer; }
+.arena-svg-seat.sold { fill: #ef4444; cursor: not-allowed; }
+.arena-svg-seat.blocked { fill: #64748b; cursor: not-allowed; }
 
 .basketball-court {
     position: absolute;
