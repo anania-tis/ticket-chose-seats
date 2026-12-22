@@ -9,6 +9,8 @@
     />
     <title>Ticket Seating | Reserva de Assentos</title>
     <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/venue-map.css" />
+    <script src="js/venue-map.js" defer></script>
     <script src="js/app.js" defer></script>
   </head>
 
@@ -51,6 +53,8 @@
      aria-label="Mapa de assentos do evento">
           <p>Selecciona um evento para visualizar os assentos.</p>
         </div>
+
+        <div id="seating-legend-sectors" class="sector-legend" aria-label="Legenda dos sectores"></div>
 
         <div id="availability-message" role="status" aria-live="polite"></div>
       </section>

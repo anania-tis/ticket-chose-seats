@@ -1,0 +1,27 @@
+﻿{
+  "id": "estadio_11_de_novembro",
+  "name": "Estádio Nacional 11 de Novembro",
+  "category": "sports",
+  "sport": "football",
+  "location": {
+    "country": "Angola",
+    "country_code": "AO",
+    "city": "Luanda",
+    "municipality": null,
+    "address": null
+  },
+  "physical_properties": {
+    "opened_on": "2009-12-27",
+    "surface": "natural_grass",
+    "field_dimensions_m": {
+      "length": 105,
+      "width": 68
+    },
+    "reported_capacity": {
+      "minimum": 48500,
+      "maximum": 50000,
+      "verified": false
+    }
+  },
+  "layouts": []
+}

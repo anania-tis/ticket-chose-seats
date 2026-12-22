@@ -1,6 +1,7 @@
 
 from sqlalchemy import (
     CheckConstraint,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -45,4 +46,22 @@ class Sector(Base):
     price_cents: Mapped[int] = mapped_column(
         Integer,
         nullable=False
+    )
+
+    # Coordenadas visuais do centro do sector no mapa (viewBox 1000x700).
+    x: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    y: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    rotation: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+        default=0,
+        server_default="0"
     )

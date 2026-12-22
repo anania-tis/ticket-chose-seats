@@ -35,3 +35,8 @@ class Event(Base):
         String(500),
         nullable=True
     )
+
+    category: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True
+    )

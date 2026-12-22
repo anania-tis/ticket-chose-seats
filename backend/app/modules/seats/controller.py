@@ -19,7 +19,9 @@ def get_seats_by_sector(db: Session, sector_id: int):
             Seat.id,
             Seat.row,
             Seat.number,
-            Seat.status
+            Seat.status,
+            Seat.x,
+            Seat.y
         )
         .where(Seat.sector_id == sector_id)
         .order_by(Seat.row, Seat.number)
@@ -36,7 +38,9 @@ def get_seats_by_sector(db: Session, sector_id: int):
         rows[seat.row].append({
             "id": seat.id,
             "number": seat.number,
-            "status": seat.status
+            "status": seat.status,
+            "x": seat.x,
+            "y": seat.y
         })
 
 

@@ -1,6 +1,7 @@
 
 from sqlalchemy import (
     CheckConstraint,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -62,4 +63,15 @@ class Seat(Base):
         default="FREE",
         server_default=text("'FREE'"),
         nullable=False
+    )
+
+    # Coordenadas visuais do assento no mapa (opcional).
+    x: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    y: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
     )

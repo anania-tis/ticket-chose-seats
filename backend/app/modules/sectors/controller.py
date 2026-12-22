@@ -6,6 +6,7 @@ from app.modules.events.models import Event
 from app.modules.sectors.models import Sector
 from app.modules.seats.models import Seat
 from app.modules.sectors.schemas import SectorCreate
+from app.modules.templates.service import detect_event_category
 
 
 def create_sector_with_seats(db: Session, sector_data: SectorCreate):
@@ -13,6 +14,9 @@ def create_sector_with_seats(db: Session, sector_data: SectorCreate):
 
     if event is None:
         return None
+
+    if getattr(event, "category", None) is None:
+        event.category = detect_event_category(event)
 
     sector = Sector(
         event_id=sector_data.event_id,

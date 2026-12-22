@@ -1,0 +1,1251 @@
+{
+  "id": "concert_default",
+  "name": "Configuração padrão",
+  "venue_id": "ccb",
+  "version": 1,
+  "sectors": [
+    {
+      "name": "Plateia VIP",
+      "price_cents": 3000000,
+      "rows": [
+        {
+          "label": "A",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            }
+          ]
+        },
+        {
+          "label": "B",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            }
+          ]
+        },
+        {
+          "label": "C",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            }
+          ]
+        },
+        {
+          "label": "D",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            }
+          ]
+        },
+        {
+          "label": "E",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            }
+          ]
+        }
+      ],
+      "x": 500,
+      "y": 560,
+      "rotation": 180
+    },
+    {
+      "name": "Plateia",
+      "price_cents": 1800000,
+      "rows": [
+        {
+          "label": "A",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "B",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "C",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "D",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "E",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "F",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "G",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "H",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "I",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        },
+        {
+          "label": "J",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            }
+          ]
+        }
+      ],
+      "x": 170,
+      "y": 350,
+      "rotation": 270
+    },
+    {
+      "name": "Balcão",
+      "price_cents": 900000,
+      "rows": [
+        {
+          "label": "A",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            },
+            {
+              "number": 19
+            },
+            {
+              "number": 20
+            }
+          ]
+        },
+        {
+          "label": "B",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            },
+            {
+              "number": 19
+            },
+            {
+              "number": 20
+            }
+          ]
+        },
+        {
+          "label": "C",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            },
+            {
+              "number": 19
+            },
+            {
+              "number": 20
+            }
+          ]
+        },
+        {
+          "label": "D",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            },
+            {
+              "number": 19
+            },
+            {
+              "number": 20
+            }
+          ]
+        },
+        {
+          "label": "E",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            },
+            {
+              "number": 19
+            },
+            {
+              "number": 20
+            }
+          ]
+        },
+        {
+          "label": "F",
+          "seats": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2
+            },
+            {
+              "number": 3
+            },
+            {
+              "number": 4
+            },
+            {
+              "number": 5
+            },
+            {
+              "number": 6
+            },
+            {
+              "number": 7
+            },
+            {
+              "number": 8
+            },
+            {
+              "number": 9
+            },
+            {
+              "number": 10
+            },
+            {
+              "number": 11
+            },
+            {
+              "number": 12
+            },
+            {
+              "number": 13
+            },
+            {
+              "number": 14
+            },
+            {
+              "number": 15
+            },
+            {
+              "number": 16
+            },
+            {
+              "number": 17
+            },
+            {
+              "number": 18
+            },
+            {
+              "number": 19
+            },
+            {
+              "number": 20
+            }
+          ]
+        }
+      ],
+      "x": 830,
+      "y": 350,
+      "rotation": 90
+    }
+  ],
+  "category": "concert"
+}

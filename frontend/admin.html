@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administração | Ticket Booking</title>
     <link rel="stylesheet" href="css/admin.css" />
+    <link rel="stylesheet" href="css/venue-map.css" />
 </head>
 
 <body>
@@ -58,6 +59,16 @@
                     <label for="event-image">URL da imagem</label>
                     <input type="url" id="event-image" />
 
+                    <label for="event-category">Categoria / tipo de recinto</label>
+                    <select id="event-category">
+                        <option value="">Automática (pelo recinto/nome)</option>
+                        <option value="football">⚽ Futebol — estádio</option>
+                        <option value="basketball">🏀 Basquetebol — quadra</option>
+                        <option value="concert">🎤 Concerto — palco</option>
+                        <option value="theatre">🎭 Teatro — palco frontal</option>
+                        <option value="other">🎟️ Outro</option>
+                    </select>
+
                     <button type="submit" id="save-event-button">Criar evento</button>
 
                     <button type="button" id="cancel-edit-button" hidden>
@@ -108,9 +119,166 @@
                     <option value="">Seleccionar evento</option>
                 </select>
 
+                <div id="admin-seat-map"></div>
+
                 <div id="admin-sectors"></div>
 
                 <div id="admin-seats"></div>
+            </section>
+
+            <!-- Templates de mapa de assentos -->
+            <section id="template-management">
+                <h2>Template de assentos</h2>
+                <p>Cria sectores, filas e assentos a partir de um recinto pré-definido.</p>
+
+                <label for="template-event">Evento</label>
+                <select id="template-event" required>
+                    <option value="">Seleccionar evento</option>
+                </select>
+
+                <label for="template-layout">Template</label>
+                <select id="template-layout" required disabled>
+                    <option value="">Seleccionar template</option>
+                </select>
+
+                <button type="button" id="apply-template-button" disabled>
+                    Aplicar template ao evento
+                </button>
+
+                <div id="template-message" role="status"></div>
+            </section>
+
+            <!-- Editor gráfico de templates -->
+            <section id="template-editor">
+                <header class="editor-header">
+                    <div class="editor-header-title">
+                        <span class="editor-eyebrow">Editor de templates</span>
+                        <h2>Disposição do recinto</h2>
+                    </div>
+
+                    <div class="editor-header-meta">
+                        <span class="editor-pill" id="editor-version-pill" title="Versão do template">
+                            v1
+                        </span>
+                        <span class="editor-pill editor-pill-state" id="editor-state-pill">
+                            Novo template
+                        </span>
+                    </div>
+                </header>
+
+                <div class="editor-toolbar editor-toolbar-top">
+                    <div class="editor-field">
+                        <label for="editor-template">Template a editar</label>
+                        <select id="editor-template">
+                            <option value="">Novo template</option>
+                        </select>
+                    </div>
+
+                    <div class="editor-field">
+                        <label for="editor-name">Nome do template</label>
+                        <input type="text" id="editor-name" maxlength="150" placeholder="Ex.: Estádio — configuração personalizada" />
+                    </div>
+
+                    <div class="editor-field">
+                        <label for="editor-category">Categoria / tipo de recinto</label>
+                        <select id="editor-category">
+                            <option value="football">⚽ Futebol — estádio com relvado</option>
+                            <option value="basketball">🏀 Basquetebol — quadra</option>
+                            <option value="concert">🎤 Concerto — palco</option>
+                            <option value="theatre">🎭 Teatro — palco frontal</option>
+                            <option value="other">🎟️ Outro — área central</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="editor-layout">
+                    <div class="editor-canvas-column">
+                        <div class="editor-canvas-toolbar">
+                            <div class="editor-tool-group" role="group" aria-label="Zoom">
+                                <button type="button" id="editor-zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+                                <span class="editor-zoom-label" id="editor-zoom-label">100%</span>
+                                <button type="button" id="editor-zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+                                <button type="button" id="editor-zoom-fit" class="ghost" title="Ajustar vista">Ajustar</button>
+                            </div>
+
+                            <div class="editor-tool-group" role="group" aria-label="Orientação">
+                                <button type="button" id="editor-rotate-left" title="Rodar sector seleccionado −15°" aria-label="Rodar esquerda">⟲</button>
+                                <button type="button" id="editor-rotate-right" title="Rodar sector seleccionado +15°" aria-label="Rodar direita">⟳</button>
+                            </div>
+
+                            <span class="editor-hint" id="editor-drag-hint">
+                                Arrasta os sectores no mapa para ajustar a disposição
+                            </span>
+                        </div>
+
+                        <div id="editor-map" class="venue-map-wrapper is-editor" aria-label="Editor da disposição de assentos"></div>
+                    </div>
+
+                    <aside class="editor-side-column">
+                        <div class="editor-side-head">
+                            <h3>Sectores</h3>
+                            <span class="editor-count" id="editor-sector-count">0</span>
+                        </div>
+
+                        <div id="editor-sector-list" class="editor-sector-list"></div>
+
+                        <form id="editor-sector-form">
+                            <div class="editor-form-head">
+                                <h4 id="editor-sector-form-title">Adicionar sector</h4>
+                                <button type="button" id="editor-sector-cancel" class="editor-link" hidden>Cancelar</button>
+                            </div>
+
+                            <label for="editor-sector-name">Nome do sector</label>
+                            <input type="text" id="editor-sector-name" maxlength="100" placeholder="Ex.: Bancada Norte" required />
+
+                            <div class="editor-form-row">
+                                <div>
+                                    <label for="editor-sector-price">Preço (Kz)</label>
+                                    <input type="number" id="editor-sector-price" min="0" step="0.01" placeholder="15000" required />
+                                </div>
+                                <div>
+                                    <label for="editor-sector-seats">Assentos/fila</label>
+                                    <input type="number" id="editor-sector-seats" min="1" step="1" placeholder="15" required />
+                                </div>
+                            </div>
+
+                            <label for="editor-sector-rows">Filas</label>
+                            <input type="text" id="editor-sector-rows" placeholder="A,B,C,D" required />
+                            <small>Separadas por vírgula (1 a 5 caracteres cada).</small>
+
+                            <button type="submit" id="editor-sector-submit" class="editor-primary">Adicionar sector</button>
+                        </form>
+                    </aside>
+                </div>
+
+                <div class="editor-actions">
+                    <button type="button" id="editor-save" class="editor-primary">Guardar template</button>
+                    <button type="button" id="editor-save-as" class="ghost">Guardar como novo</button>
+                    <button type="button" id="editor-apply" class="secondary" disabled>Aplicar ao evento</button>
+                    <button type="button" id="editor-new" class="ghost">Novo template</button>
+                    <button type="button" id="editor-delete" class="danger" hidden>Eliminar template</button>
+                </div>
+
+                <div id="editor-message" role="status"></div>
+
+                <footer class="editor-statusbar" aria-label="Estado do editor">
+                    <div class="editor-stat">
+                        <span class="editor-stat-label">Sectores</span>
+                        <strong id="editor-stat-sectors">0</strong>
+                    </div>
+                    <div class="editor-stat">
+                        <span class="editor-stat-label">Filas</span>
+                        <strong id="editor-stat-rows">0</strong>
+                    </div>
+                    <div class="editor-stat">
+                        <span class="editor-stat-label">Capacidade total</span>
+                        <strong id="editor-stat-seats">0</strong>
+                    </div>
+                    <div class="editor-stat editor-stat-state">
+                        <span class="editor-stat-label">Alterações</span>
+                        <strong id="editor-stat-state">Sem alterações</strong>
+                    </div>
+                </footer>
             </section>
 
             <!-- RF-21: Estatísticas por evento -->
@@ -133,6 +301,8 @@
         </section>
     </main>
 
+    <script src="js/venue-map.js"></script>
+    <script src="js/template-editor.js"></script>
     <script src="js/admin.js"></script>
 </body>
 

@@ -1,0 +1,239 @@
+/* ============================================================
+   VENUE MAP — Vista de cima do recinto (SVG)
+   Paleta neutra, premium, consistente com o resto do produto.
+   ============================================================ */
+
+:root {
+  --venue-bg: #0d1420;
+  --venue-surface: #111a28;
+  --venue-stands: #16202f;
+  --venue-stands-inner: #1b2838;
+  --venue-apron: #223247;
+  --venue-seat-stroke: rgba(8, 13, 22, 0.8);
+}
+
+.venue-map-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--venue-bg);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 18px 48px rgba(2, 6, 16, 0.35);
+}
+
+.venue-map-wrapper.is-compact {
+  max-width: 100%;
+}
+
+.venue-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+/* ---------- Fundo do recinto ---------- */
+
+.venue-floor {
+  fill: var(--venue-bg);
+}
+
+.venue-stands {
+  fill: var(--venue-stands);
+}
+
+.venue-stands-inner {
+  fill: var(--venue-stands-inner);
+}
+
+.venue-apron {
+  fill: var(--venue-apron);
+  opacity: 0.55;
+}
+
+/* ---------- Campo ---------- */
+
+.field-football .turf {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
+.field-basketball {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.22));
+}
+
+.field-concert .stage,
+.field-theatre .stage {
+  fill: #0a1019;
+  stroke: rgba(148, 163, 184, 0.35);
+  stroke-width: 1.5;
+}
+
+.field-generic .central-area {
+  fill: rgba(226, 232, 240, 0.06);
+  stroke: rgba(226, 232, 240, 0.22);
+  stroke-width: 1.5;
+  stroke-dasharray: 8 7;
+}
+
+.field-generic .central-label,
+.field-concert .stage-label,
+.field-theatre .stage-label {
+  fill: rgba(226, 232, 240, 0.75);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  pointer-events: none;
+}
+
+.field-generic .central-label {
+  fill: rgba(148, 163, 184, 0.7);
+  font-size: 15px;
+}
+
+/* ---------- Etiquetas ---------- */
+
+.venue-category-badge {
+  fill: rgba(148, 163, 184, 0.75);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  pointer-events: none;
+}
+
+.venue-sector-label {
+  fill: rgba(226, 232, 240, 0.92);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  paint-order: stroke fill;
+  stroke: rgba(6, 10, 18, 0.72);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  opacity: 0.95;
+}
+
+/* ---------- Sector ---------- */
+
+.venue-sector {
+  transition: opacity 0.16s ease;
+}
+
+.venue-sector-base {
+  fill: rgba(15, 23, 42, 0.55);
+  stroke: rgba(148, 163, 184, 0.16);
+  stroke-width: 1;
+  transition: fill 0.16s, stroke 0.16s;
+}
+
+.venue-row-guide {
+  stroke: rgba(226, 232, 240, 0.08);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.venue-sector.is-selected .venue-sector-base {
+  stroke: rgba(125, 211, 252, 0.75);
+  stroke-width: 1.5;
+}
+
+.venue-sector.is-selected .venue-sector-label {
+  fill: #ffffff;
+  opacity: 1;
+}
+
+.venue-sector.is-editing .venue-sector-base {
+  stroke: rgba(250, 204, 21, 0.9);
+  stroke-width: 1.8;
+}
+
+.venue-sector.is-editing .venue-sector-label {
+  fill: #fde68a;
+}
+
+/* ---------- Assentos (cápsulas) ---------- */
+
+.venue-seat {
+  outline: none;
+}
+
+.venue-seat-body {
+  stroke: var(--venue-seat-stroke);
+  stroke-width: 0.8;
+  transition: stroke 0.12s, opacity 0.12s, filter 0.12s;
+}
+
+.venue-seat-label {
+  fill: rgba(255, 255, 255, 0.94);
+  font-weight: 700;
+  pointer-events: none;
+  font-family: Arial, sans-serif;
+}
+
+.venue-seat.is-free:hover .venue-seat-body,
+.venue-seat.is-free:focus-visible .venue-seat-body {
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  filter: brightness(1.18);
+}
+
+.venue-seat.is-sold .venue-seat-body {
+  fill: #b91c1c !important;
+  stroke: #5b1414;
+  opacity: 0.85;
+}
+
+.venue-seat.is-blocked .venue-seat-body {
+  fill: #475569 !important;
+  stroke: #334155;
+  opacity: 0.8;
+}
+
+.venue-seat.is-sold,
+.venue-seat.is-blocked {
+  cursor: not-allowed;
+}
+
+.venue-seat.is-selected .venue-seat-body {
+  fill: #facc15 !important;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+}
+
+.venue-seat.is-selected .venue-seat-label {
+  fill: #1e293b;
+}
+
+.venue-seat:focus-visible .venue-seat-body {
+  stroke: #93c5fd;
+  stroke-width: 2;
+}
+
+/* ---------- Editor (arrastar sectores) ---------- */
+
+.venue-map-wrapper.is-editor .venue-sector {
+  cursor: grab;
+}
+
+.venue-map-wrapper.is-editor .venue-sector.is-dragging {
+  cursor: grabbing;
+}
+
+.venue-map-wrapper.is-editor .venue-seat {
+  cursor: inherit;
+  pointer-events: none;
+}
+
+.venue-map-wrapper.is-editor .venue-sector-hit {
+  pointer-events: all;
+}
+
+.venue-map-wrapper.is-editor .venue-sector.is-selected {
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.7));
+}

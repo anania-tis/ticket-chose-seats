@@ -38,6 +38,9 @@ class SectorResponse(BaseModel):
     event_id: int
     name: str
     price_cents: int
+    x: float | None = None
+    y: float | None = None
+    rotation: float = 0
 
     model_config = {"from_attributes": True}
 

@@ -1,6 +1,6 @@
-
+﻿
 /* =========================================
-   TICKET SEATING — ADMIN DASHBOARD
+   TICKET SEATING â€” ADMIN DASHBOARD
 ========================================= */
 
 :root {
@@ -18,7 +18,7 @@
     --admin-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
 
-/* Reset global e controlo das dimensões */
+/* Reset global e controlo das dimensÃµes */
 *,
 *::before,
 *::after {
@@ -92,7 +92,7 @@ body > main {
     margin: 36px auto;
 }
 
-/* Secções */
+/* SecÃ§Ãµes */
 
 body > main > section,
 #dashboard-section > section {
@@ -136,7 +136,7 @@ h4 {
     max-width: none;
 }
 
-/* Formulários */
+/* FormulÃ¡rios */
 
 form {
     width: 100%;
@@ -187,7 +187,7 @@ small {
     font-size: 12px;
 }
 
-/* Botões */
+/* BotÃµes */
 
 button {
     min-height: 40px;
@@ -230,7 +230,7 @@ button:disabled {
     background: #b91c1c;
 }
 
-/* Cartões de eventos e sectores */
+/* CartÃµes de eventos e sectores */
 
 #admin-events,
 #admin-sectors {
@@ -283,7 +283,7 @@ button:disabled {
     background: #b91c1c;
 }
 
-/* Gestão de assentos */
+/* GestÃ£o de assentos */
 
 #admin-seats {
     margin-top: 22px;
@@ -353,7 +353,7 @@ button:disabled {
     font-size: 11px;
 }
 
-/* Estatísticas */
+/* EstatÃ­sticas */
 
 #event-statistics {
     display: grid;
@@ -510,5 +510,703 @@ button:disabled {
 
     #event-statistics article p {
         font-size: 19px;
+    }
+}
+
+/* =========================================
+   EDITOR GRÁFICO DE TEMPLATES — redesenhado
+   Paleta neutra, superfícies discretas,
+   tipografia hierárquica, microinteracções
+========================================= */
+
+#template-editor {
+    --ed-surface: #ffffff;
+    --ed-surface-2: #f8fafc;
+    --ed-surface-3: #f1f5f9;
+    --ed-border: #e6eaf0;
+    --ed-border-strong: #d6dce6;
+    --ed-text: #0f172a;
+    --ed-muted: #64748b;
+    --ed-faint: #94a3b8;
+    --ed-primary: #1d4ed8;
+    --ed-primary-hover: #1e40af;
+    --ed-success: #15803d;
+    --ed-danger: #b91c1c;
+    --ed-warning: #b45309;
+    --ed-radius: 12px;
+    --ed-radius-sm: 8px;
+    --ed-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+
+    padding: 0;
+    overflow: hidden;
+}
+
+#template-editor > * {
+    padding-left: 28px;
+    padding-right: 28px;
+}
+
+/* ---------- Cabeçalho ---------- */
+
+#template-editor .editor-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding-top: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--ed-border);
+}
+
+#template-editor .editor-header-title {
+    min-width: 0;
+}
+
+#template-editor .editor-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--ed-faint);
+    margin-bottom: 4px;
+}
+
+#template-editor .editor-header h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 22px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--ed-text);
+}
+
+#template-editor .editor-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#template-editor .editor-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ed-border);
+    background: var(--ed-surface-2);
+    color: var(--ed-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#template-editor .editor-pill-state[data-state="saved"] {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: var(--ed-success);
+}
+
+#template-editor .editor-pill-state[data-state="dirty"] {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: var(--ed-warning);
+}
+
+#template-editor .editor-pill-state[data-state="new"],
+#template-editor .editor-pill-state[data-state="empty"] {
+    border-color: var(--ed-border-strong);
+    background: var(--ed-surface-3);
+    color: var(--ed-muted);
+}
+
+/* ---------- Toolbar superior ---------- */
+
+#template-editor .editor-toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 0;
+}
+
+#template-editor .editor-toolbar-top {
+    padding-top: 18px;
+    padding-bottom: 6px;
+}
+
+#template-editor .editor-field {
+    min-width: 0;
+}
+
+#template-editor .editor-field label {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ed-muted);
+    letter-spacing: 0.2px;
+}
+
+#template-editor input,
+#template-editor select {
+    border-radius: var(--ed-radius-sm);
+    border-color: var(--ed-border-strong);
+    background: var(--ed-surface);
+    font-size: 13.5px;
+    padding: 10px 12px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#template-editor input:hover,
+#template-editor select:hover {
+    border-color: #b8c2d0;
+}
+
+#template-editor input:focus,
+#template-editor select:focus {
+    outline: none;
+    border-color: var(--ed-primary);
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+}
+
+/* ---------- Layout central ---------- */
+
+#template-editor .editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+    gap: 22px;
+    padding-top: 16px;
+    padding-bottom: 8px;
+    align-items: start;
+}
+
+#template-editor .editor-canvas-column {
+    min-width: 0;
+    position: relative;
+}
+
+#template-editor .editor-canvas-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+#template-editor .editor-tool-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--ed-border);
+    border-radius: 9px;
+    background: var(--ed-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+#template-editor .editor-tool-group button {
+    margin: 0;
+    min-height: 30px;
+    min-width: 32px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ed-text);
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none;
+    transform: none;
+}
+
+#template-editor .editor-tool-group button:hover:not(:disabled) {
+    background: var(--ed-surface-3);
+    color: var(--ed-text);
+    box-shadow: none;
+    transform: none;
+}
+
+#template-editor .editor-tool-group button.ghost {
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--ed-muted);
+}
+
+#template-editor .editor-zoom-label {
+    min-width: 44px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ed-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#template-editor .editor-hint {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--ed-faint);
+}
+
+#editor-map {
+    border-radius: 14px;
+    border: 1px solid #1a2536;
+}
+
+/* ---------- Painel lateral ---------- */
+
+#template-editor .editor-side-column {
+    min-width: 0;
+    background: var(--ed-surface-2);
+    border: 1px solid var(--ed-border);
+    border-radius: var(--ed-radius);
+    padding: 18px;
+}
+
+#template-editor .editor-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+#template-editor .editor-side-column h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ed-text);
+    letter-spacing: -0.1px;
+}
+
+#template-editor .editor-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--ed-surface);
+    border: 1px solid var(--ed-border);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ed-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#template-editor .editor-sector-list {
+    margin-top: 0;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+#template-editor .editor-empty {
+    margin: 0;
+    padding: 14px;
+    border: 1px dashed var(--ed-border-strong);
+    border-radius: 10px;
+    background: var(--ed-surface);
+    color: var(--ed-faint);
+    font-size: 12.5px;
+    text-align: center;
+}
+
+#template-editor .editor-sector-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    background: var(--ed-surface);
+    border: 1px solid var(--ed-border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+#template-editor .editor-sector-item:hover {
+    border-color: var(--ed-border-strong);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+#template-editor .editor-sector-item.is-selected {
+    border-color: #93c5fd;
+    background: #f8fbff;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+#template-editor .editor-sector-item.is-editing {
+    border-color: #fcd34d;
+    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.16);
+}
+
+#template-editor .editor-sector-item > i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex: 0 0 auto;
+}
+
+#template-editor .editor-sector-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+}
+
+#template-editor .editor-sector-info strong {
+    color: var(--ed-text);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+}
+
+#template-editor .editor-sector-info span {
+    color: var(--ed-faint);
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+#template-editor .editor-sector-actions {
+    display: flex;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+#template-editor .editor-icon-btn {
+    margin: 0;
+    min-height: 26px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px solid var(--ed-border);
+    color: var(--ed-muted);
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: none;
+    transform: none;
+}
+
+#template-editor .editor-icon-btn:hover:not(:disabled) {
+    background: var(--ed-surface-3);
+    color: var(--ed-text);
+    box-shadow: none;
+    transform: none;
+}
+
+#template-editor .editor-icon-btn.editor-icon-danger:hover:not(:disabled) {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: var(--ed-danger);
+}
+
+/* ---------- Formulário de sector ---------- */
+
+#template-editor #editor-sector-form {
+    margin: 0;
+    padding: 16px;
+    background: var(--ed-surface);
+    border: 1px solid var(--ed-border);
+    border-radius: 11px;
+    box-shadow: var(--ed-shadow);
+}
+
+#template-editor .editor-form-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+#template-editor .editor-form-head h4 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ed-text);
+}
+
+#template-editor .editor-link {
+    margin: 0;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--ed-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    box-shadow: none;
+    transform: none;
+}
+
+#template-editor .editor-link:hover:not(:disabled) {
+    background: transparent;
+    color: var(--ed-text);
+    box-shadow: none;
+    transform: none;
+}
+
+#template-editor #editor-sector-form label {
+    margin: 12px 0 5px;
+    font-size: 11.5px;
+}
+
+#template-editor .editor-form-head + label {
+    margin-top: 0;
+}
+
+#template-editor .editor-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+#template-editor .editor-form-row label {
+    white-space: nowrap;
+}
+
+#template-editor #editor-sector-form small {
+    margin-top: 5px;
+    font-size: 11px;
+    color: var(--ed-faint);
+    line-height: 1.35;
+}
+
+#template-editor #editor-sector-submit {
+    width: 100%;
+    margin: 14px 0 0;
+    min-height: 38px;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+/* ---------- Acções principais ---------- */
+
+#template-editor .editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 16px;
+    padding-bottom: 4px;
+    border-top: 1px solid var(--ed-border);
+}
+
+#template-editor .editor-actions button {
+    margin: 0;
+    min-height: 36px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+}
+
+#template-editor .editor-primary {
+    background: var(--ed-primary);
+    color: #fff;
+}
+
+#template-editor .editor-primary:hover:not(:disabled) {
+    background: var(--ed-primary-hover);
+}
+
+#template-editor .editor-field.editor-event-field {
+    margin-top: 14px;
+    padding: 0 28px;
+}
+
+#template-editor .editor-event-select {
+    margin-top: 6px;
+}
+
+/* Botões reutilizáveis */
+
+button.ghost {
+    background: var(--ed-surface-3, #f1f5f9);
+    color: #334155;
+}
+
+button.ghost:hover:not(:disabled) {
+    background: #e2e8f0;
+    box-shadow: none;
+    color: #0f172a;
+}
+
+button.secondary {
+    background: #0284c7;
+}
+
+button.secondary:hover:not(:disabled) {
+    background: #0369a1;
+}
+
+button.danger {
+    background: var(--ed-danger, #b91c1c);
+}
+
+button.danger:hover:not(:disabled) {
+    background: #991b1b;
+}
+
+/* ---------- Mensagens ---------- */
+
+#editor-message {
+    margin: 14px 28px 0;
+    padding: 10px 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+    border: 1px solid transparent;
+}
+
+#editor-message:empty {
+    display: none;
+}
+
+#editor-message[data-type="success"] {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+#editor-message[data-type="error"] {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+#editor-message[data-type="info"] {
+    background: #f0f9ff;
+    border-color: #bae6fd;
+    color: #075985;
+}
+
+/* ---------- Barra de estado (rodapé) ---------- */
+
+#template-editor .editor-statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin-top: 18px;
+    padding-top: 14px;
+    padding-bottom: 18px;
+    border-top: 1px solid var(--ed-border);
+    background: var(--ed-surface-2);
+}
+
+#template-editor .editor-statusbar > .editor-stat {
+    padding-left: 28px;
+}
+
+#template-editor .editor-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 90px;
+}
+
+#template-editor .editor-stat-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--ed-faint);
+}
+
+#template-editor .editor-stat strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ed-text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+}
+
+#template-editor .editor-stat-state strong {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ed-muted);
+}
+
+#template-editor .editor-stat-state {
+    margin-left: auto;
+    padding-right: 28px;
+}
+
+/* Mapa no painel admin (vista de assentos de um sector) */
+
+#admin-seat-map {
+    margin-top: 20px;
+}
+
+/* ---------- Responsividade ---------- */
+
+@media (max-width: 980px) {
+    #template-editor .editor-layout {
+        grid-template-columns: 1fr;
+    }
+
+    #template-editor .editor-hint {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    #template-editor .editor-stat-state {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    #template-editor > * {
+        padding-left: 17px;
+        padding-right: 17px;
+    }
+
+    #template-editor .editor-header {
+        padding-top: 18px;
+        padding-bottom: 14px;
+    }
+
+    #template-editor .editor-header h2 {
+        font-size: 19px;
+    }
+
+    #template-editor .editor-actions button {
+        width: 100%;
+    }
+
+    #template-editor .editor-statusbar {
+        gap: 12px 18px;
+    }
+
+    #template-editor .editor-statusbar > .editor-stat {
+        padding-left: 17px;
+    }
+
+    #template-editor .editor-stat-state {
+        padding-right: 17px;
+        width: 100%;
+    }
+
+    #template-editor .editor-form-row {
+        grid-template-columns: 1fr;
+    }
+
+    #template-editor .editor-field.editor-event-field {
+        padding: 0 17px;
+    }
+
+    #editor-message {
+        margin: 14px 17px 0;
     }
 }

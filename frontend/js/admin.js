@@ -20,6 +20,12 @@ const statisticsEventSelect = document.getElementById("statistics-event");
 const statisticsMessage = document.getElementById("statistics-message");
 const eventStatistics = document.getElementById("event-statistics");
 
+const templateEventSelect = document.getElementById("template-event");
+const templateLayoutSelect = document.getElementById("template-layout");
+const applyTemplateButton = document.getElementById("apply-template-button");
+const templateMessage = document.getElementById("template-message");
+const adminSeatMap = document.getElementById("admin-seat-map");
+
 let accessToken = null;
 
 let adminSocket = null;
@@ -114,7 +120,8 @@ function populateEventSelects(events) {
     const selects = [
         sectorEventSelect,
         viewSectorEventSelect,
-        statisticsEventSelect
+        statisticsEventSelect,
+        templateEventSelect
     ];
 
     selects.forEach((select) => {
@@ -185,6 +192,12 @@ async function loadEvents() {
             document.getElementById("event-image").value =
                 event.image_url || "";
 
+            const categorySelect =
+                document.getElementById("event-category");
+            if (categorySelect) {
+                categorySelect.value = event.category || "";
+            }
+
             const localDate = new Date(event.starts_at);
             const timezoneOffset = localDate.getTimezoneOffset() * 60000;
 
@@ -226,6 +239,7 @@ async function loadEvents() {
                 });
 
                 await loadEvents();
+                await refreshTemplateEvents();
 
                 showMessage(
                     "Evento eliminado com sucesso.",
@@ -254,6 +268,8 @@ async function loadEvents() {
 // SECTORES
 // ========================================
 
+let activeEventCategory = "other";
+
 async function loadSectors(eventId) {
     adminSectors.replaceChildren();
     adminSeats.replaceChildren();
@@ -263,9 +279,19 @@ async function loadSectors(eventId) {
     }
 
     try {
-        const sectors = await apiRequest(
-            `/sectors/event/${eventId}`
-        );
+        const [sectors, eventData] = await Promise.all([
+            apiRequest(`/sectors/event/${eventId}`),
+            apiRequest(`/events/${eventId}`).catch(() => null)
+        ]);
+
+        if (eventData) {
+            activeEventCategory = VenueMap.normalizeCategory(
+                eventData.category ||
+                VenueMap.inferCategoryFromText(
+                    `${eventData.name || ""} ${eventData.venue || ""}`
+                )
+            );
+        }
 
         if (sectors.length === 0) {
             adminSectors.textContent =
@@ -303,6 +329,115 @@ async function loadSectors(eventId) {
 
 
 // ========================================
+// VISTA DE CIMA NO PAINEL ADMIN
+// ========================================
+
+function renderAdminSeatMap(rows) {
+    // Vista de cima do evento completo (todos os sectores do evento)
+    // se ainda não tivermos o mapa; senão mostra apenas o sector actual.
+    const container = document.getElementById("admin-seat-map");
+
+    if (!container) {
+        return;
+    }
+
+    // O mapa usa a categoria do evento actual (futebol, basquetebol...).
+    if (!rows || rows.length === 0) {
+        container.replaceChildren();
+        return;
+    }
+
+    // O sector activo tem coordenadas próprias.
+    const activeSeatRows = rows;
+    const selectedId = activeSectorId;
+
+    // Carrega os restantes sectores do evento para desenhar o recinto todo
+    // (o sector activo com o estado real).
+    const eventId = viewSectorEventSelect.value;
+    if (!eventId) {
+        return;
+    }
+
+    apiRequest(`/sectors/event/${eventId}`)
+        .then(async (sectors) => {
+            const mapSectors = [];
+
+            for (const sector of sectors) {
+                let sectorRows = sector.rows;
+                let stateRows = activeSeatRows;
+
+                if (Number(sector.id) !== Number(selectedId)) {
+                    const seatData = await apiRequest(
+                        `/seats/sector/${sector.id}`
+                    );
+                    sectorRows = seatData.rows;
+                    stateRows = seatData.rows;
+                } else {
+                    sectorRows = activeSeatRows;
+                }
+
+                // Os assentos do sector seleccionado são os que têm estado
+                // actualizado (activeSeatRows); os outros vêm da API.
+                mapSectors.push({
+                    ...sector,
+                    rows: stateRows
+                });
+            }
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "venue-map-wrapper is-compact";
+
+            const totalSeats = mapSectors.reduce(
+                (total, sector) =>
+                    total +
+                    (sector.rows || []).reduce(
+                        (count, row) => count + (row.seats || []).length,
+                        0
+                    ),
+                0
+            );
+
+            VenueMap.render(wrapper, {
+                category: activeEventCategory,
+                sectors: mapSectors,
+                interactive: false,
+                showSectorLabels: true,
+                seatRadius: totalSeats > 600 ? 4 : totalSeats > 300 ? 5 : 6.5,
+                getSeatStatus: seat => seat.status,
+            });
+
+            container.replaceChildren(wrapper);
+
+            container.querySelectorAll(".venue-sector").forEach((group) => {
+                const sectorId = group.getAttribute("data-sector-id");
+                if (Number(sectorId) === Number(selectedId)) {
+                    group.classList.add("is-selected");
+                }
+            });
+
+            // Clica num sector do mapa para ver os seus assentos.
+            container.querySelectorAll(".venue-sector").forEach((group) => {
+                group.style.cursor = "pointer";
+                group.addEventListener("click", () => {
+                    const sectorId = Number(
+                        group.getAttribute("data-sector-id")
+                    );
+                    const sector = sectors.find(
+                        (item) => Number(item.id) === sectorId
+                    );
+                    if (sector) {
+                        loadSectorSeats(sector.id, sector.name);
+                    }
+                });
+            });
+        })
+        .catch((error) => {
+            console.error("Erro ao desenhar o mapa:", error);
+        });
+}
+
+
+// ========================================
 // ASSENTOS
 // ========================================
 
@@ -327,6 +462,9 @@ async function loadSectorSeats(sectorId, sectorName) {
                 "Este sector ainda não tem assentos.";
             return;
         }
+
+        // Vista de cima do recinto com o estado real dos assentos.
+        renderAdminSeatMap(data.rows);
 
         data.rows.forEach((row) => {
             const rowContainer = document.createElement("section");
@@ -678,6 +816,126 @@ async function loadEventStatistics(eventId) {
 
 
 // ========================================
+// TEMPLATES DE ASSENTOS
+// ========================================
+
+function setTemplateMessage(message, type = "info") {
+    templateMessage.textContent = message;
+    templateMessage.dataset.type = type;
+}
+
+function updateApplyTemplateButton() {
+    applyTemplateButton.disabled = !(
+        templateEventSelect.value && templateLayoutSelect.value
+    );
+}
+
+async function loadTemplates() {
+    templateLayoutSelect.replaceChildren();
+    templateLayoutSelect.disabled = true;
+
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.textContent = "Seleccionar template";
+    templateLayoutSelect.appendChild(defaultOption);
+
+    try {
+        const layouts = await apiRequest("/api/templates/layouts");
+
+        layouts.forEach((layout) => {
+            const option = document.createElement("option");
+            option.value = `${layout.venue_id}|${layout.id}`;
+            option.textContent =
+                `${layout.name} (${layout.venue_id}) — ${layout.sector_count} sectores, ${layout.seat_count} assentos`;
+            templateLayoutSelect.appendChild(option);
+        });
+
+        templateLayoutSelect.disabled = layouts.length === 0;
+        updateApplyTemplateButton();
+    } catch (error) {
+        setTemplateMessage(error.message, "error");
+    }
+}
+
+templateEventSelect.addEventListener("change", updateApplyTemplateButton);
+templateLayoutSelect.addEventListener("change", updateApplyTemplateButton);
+
+applyTemplateButton.addEventListener("click", async () => {
+    const eventId = Number(templateEventSelect.value);
+    const selection = templateLayoutSelect.value;
+
+    if (!eventId || !selection) {
+        setTemplateMessage("Selecciona um evento e um template.", "error");
+        return;
+    }
+
+    const [venueId, layoutId] = selection.split("|");
+
+    try {
+        applyTemplateButton.disabled = true;
+        setTemplateMessage("A aplicar template...");
+
+        const sectors = await apiRequest(
+            `/api/templates/${encodeURIComponent(venueId)}/layouts/${encodeURIComponent(layoutId)}/apply`,
+            {
+                method: "POST",
+                body: JSON.stringify({ event_id: eventId })
+            }
+        );
+
+        setTemplateMessage(
+            `Template aplicado: ${sectors.length} sectores criados.`,
+            "success"
+        );
+
+        // Actualiza a lista de sectores do evento seleccionado.
+        if (String(viewSectorEventSelect.value) === String(eventId)) {
+            await loadSectors(eventId);
+        } else {
+            viewSectorEventSelect.value = String(eventId);
+            await loadSectors(eventId);
+        }
+    } catch (error) {
+        setTemplateMessage(error.message, "error");
+    } finally {
+        updateApplyTemplateButton();
+    }
+});
+
+
+// ========================================
+// TEMPLATE APLICADO PELO EDITOR
+// ========================================
+
+window.onTemplateApplied = async (eventId) => {
+    try {
+        if (String(viewSectorEventSelect.value) === String(eventId)) {
+            await loadSectors(eventId);
+        } else {
+            viewSectorEventSelect.value = String(eventId);
+            await loadSectors(eventId);
+        }
+
+        await loadTemplates();
+
+        if (typeof TemplateEditor !== "undefined") {
+            await TemplateEditor.refresh();
+        }
+    } catch (error) {
+        console.error("Erro ao actualizar após aplicar template:", error);
+    }
+};
+
+// Mantém o select de eventos do editor actualizado quando os eventos
+// são criados/editados/eliminados no painel.
+async function refreshTemplateEvents() {
+    if (typeof TemplateEditor !== "undefined") {
+        await TemplateEditor.refresh();
+    }
+}
+
+
+// ========================================
 // CRIAÇÃO DE SECTORES
 // ========================================
 
@@ -788,6 +1046,12 @@ loginForm.addEventListener("submit", async (event) => {
         loginForm.reset();
 
         await loadEvents();
+        await loadTemplates();
+
+        // Abre o editor gráfico de templates.
+        if (typeof TemplateEditor !== "undefined") {
+            await TemplateEditor.open(apiRequest, setTemplateMessage);
+        }
 
         showMessage(
             "Autenticação efectuada com sucesso.",
@@ -825,7 +1089,10 @@ eventForm.addEventListener("submit", async (event) => {
         ).toISOString(),
 
         image_url:
-            document.getElementById("event-image").value.trim() || null
+            document.getElementById("event-image").value.trim() || null,
+
+        category:
+            document.getElementById("event-category").value || null
     };
 
     try {
@@ -857,6 +1124,7 @@ eventForm.addEventListener("submit", async (event) => {
         document.getElementById("cancel-edit-button").hidden = true;
 
         await loadEvents();
+        await refreshTemplateEvents();
 
         showMessage(
             isEditing
@@ -951,6 +1219,11 @@ logoutButton.addEventListener("click", () => {
     adminSectors.replaceChildren();
     adminSeats.replaceChildren();
     eventStatistics.replaceChildren();
+    templateMessage.textContent = "";
+    templateMessage.removeAttribute("data-type");
+    templateLayoutSelect.replaceChildren();
+    templateLayoutSelect.disabled = true;
+    applyTemplateButton.disabled = true;
 
     eventForm.reset();
     sectorForm.reset();

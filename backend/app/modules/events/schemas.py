@@ -8,6 +8,7 @@ class EventBase(BaseModel):
     description: str | None = None
     starts_at: AwareDatetime
     image_url: str | None = None
+    category: str | None = None
 
     @field_validator("starts_at")
     @classmethod

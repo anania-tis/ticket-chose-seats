@@ -417,6 +417,11 @@ reconnectAttempts = 0;
 
         currentEvent = eventData;
 
+        const eventCategory = currentEvent.category ||
+            VenueMap.inferCategoryFromText(
+                `${currentEvent.name} ${currentEvent.venue}`
+            );
+
         eventDetails.innerHTML = `
             <h3>${escapeHTML(currentEvent.name)}</h3>
 
@@ -428,6 +433,11 @@ reconnectAttempts = 0;
             <p>
                 <strong>Data:</strong>
                 ${formatDate(currentEvent.starts_at)}
+            </p>
+
+            <p>
+                <strong>Categoria:</strong>
+                ${escapeHTML(VenueMap.CATEGORY_ICONS[eventCategory] || "")} ${escapeHTML(VenueMap.CATEGORY_LABELS[eventCategory] || "Outro")}
             </p>
 
             <p>
@@ -623,111 +633,77 @@ function renderSeatMap() {
         return;
     }
 
-    currentSectors.forEach(sector => {
+    const category = currentEvent
+        ? (currentEvent.category ||
+            VenueMap.inferCategoryFromText(
+                `${currentEvent.name} ${currentEvent.venue}`
+            ))
+        : "other";
 
-        const sectorElement = document.createElement("div");
+    const wrapper = document.createElement("div");
+    wrapper.className = "venue-map-wrapper";
 
-        sectorElement.className = "sector";
+    const totalSeats = currentSectors.reduce(
+        (total, sector) =>
+            total +
+            (sector.rows || []).reduce(
+                (count, row) => count + (row.seats || []).length,
+                0
+            ),
+        0
+    );
 
-        const heading = document.createElement("h3");
+    VenueMap.render(wrapper, {
+        category,
+        sectors: currentSectors,
+        selectedSeatIds: new Set(selectedSeats.keys()),
+        seatRadius: totalSeats > 600 ? 4.5 : totalSeats > 300 ? 5.5 : 6.5,
+        showSectorLabels: true,
+        getSeatStatus: seat => seat.status,
+        onSeatClick: (seat, row, sector) => {
 
-        heading.textContent =
+            const isAvailable = seat.status === "FREE";
+            const isSelected = selectedSeats.has(seat.id);
+
+            if (!isAvailable && !isSelected) {
+                return;
+            }
+
+            toggleSeat(seat, row.row, sector);
+        }
+    });
+
+    seatingMap.appendChild(wrapper);
+
+    renderSectorLegend();
+}
+
+
+function renderSectorLegend() {
+
+    const legend = document.getElementById("seating-legend-sectors");
+
+    if (!legend) {
+        return;
+    }
+
+    legend.replaceChildren();
+
+    currentSectors.forEach((sector, index) => {
+
+        const item = document.createElement("span");
+        item.className = "sector-legend-item";
+
+        const swatch = document.createElement("i");
+        swatch.style.background =
+            VenueMap.SECTOR_COLORS[index % VenueMap.SECTOR_COLORS.length];
+
+        const text = document.createElement("span");
+        text.textContent =
             `${sector.name} — ${formatPrice(sector.price_cents)}`;
 
-        sectorElement.appendChild(heading);
-
-        if (!sector.rows || sector.rows.length === 0) {
-
-            const emptyMessage = document.createElement("p");
-
-            emptyMessage.textContent =
-                "Não existem assentos neste sector.";
-
-            sectorElement.appendChild(emptyMessage);
-        }
-
-        (sector.rows || []).forEach(row => {
-
-            const rowElement = document.createElement("div");
-
-            rowElement.className = "seat-row";
-
-            const rowLabel = document.createElement("span");
-
-            rowLabel.className = "row-label";
-            rowLabel.textContent = row.row;
-
-            rowElement.appendChild(rowLabel);
-
-            (row.seats || []).forEach(seat => {
-
-                const button = document.createElement("button");
-
-                const isSelected = selectedSeats.has(seat.id);
-
-                const isAvailable = seat.status === "FREE";
-
-                let statusLabel = "indisponível";
-
-                if (isSelected) {
-
-                    statusLabel = "seleccionado";
-
-                } else if (seat.status === "FREE") {
-
-                    statusLabel = "livre";
-
-                } else if (seat.status === "SOLD") {
-
-                    statusLabel = "vendido";
-
-                } else if (seat.status === "BLOCKED") {
-
-                    statusLabel = "bloqueado";
-                }
-
-                button.type = "button";
-
-                button.className =
-                    `seat-button ${getSeatClass(seat.status, isSelected)}`;
-
-                button.textContent = seat.number;
-
-                button.setAttribute(
-                    "aria-label",
-                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`
-                );
-
-                button.setAttribute(
-                    "aria-pressed",
-                    String(isSelected)
-                );
-
-                button.title =
-                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`;
-
-                // BLOCKED e SOLD nunca podem ser seleccionados.
-                button.disabled = !isAvailable && !isSelected;
-
-                if (isAvailable || isSelected) {
-
-                    button.addEventListener("click", () => {
-
-                        toggleSeat(
-                            seat,
-                            row.row,
-                            sector
-                        );
-                    });
-                }
-
-                rowElement.appendChild(button);
-            });
-
-            sectorElement.appendChild(rowElement);
-        });
-
-        seatingMap.appendChild(sectorElement);
+        item.append(swatch, text);
+        legend.appendChild(item);
     });
 }
 
