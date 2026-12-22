@@ -110,8 +110,9 @@ select {
 .basketball-arena {
     min-width: 760px;
     padding: 8px 10px 18px;
-    background: #f1f1f1;
+    background: linear-gradient(145deg, #f8fafc, #eef2f7);
     border-radius: 18px;
+    border: 1px solid #e2e8f0;
 }
 
 .map-toolbar {
@@ -150,8 +151,9 @@ select {
     content: "";
     position: absolute;
     inset: 40px 65px;
-    border: 18px solid rgba(255, 255, 255, .82);
+    border: 18px solid rgba(255, 255, 255, .92);
     border-radius: 48% 48% 45% 45%;
+    box-shadow: 0 0 0 1px rgba(148, 163, 184, .12), inset 0 0 32px rgba(148, 163, 184, .08);
     pointer-events: none;
 }
 
@@ -203,10 +205,11 @@ select {
     padding: 8px 7px;
     border: 1px solid #dfe5f5;
     border-radius: 10px;
-    background: #91a9eb;
+    background: linear-gradient(145deg, #9bb1ed, #819ce3);
     color: #fff;
-    box-shadow: 0 2px 7px rgba(66, 84, 133, .15);
+    box-shadow: 0 5px 14px rgba(66, 84, 133, .18);
     text-align: center;
+    transition: border-color .18s ease, box-shadow .18s ease, filter .18s ease;
 }
 
 .arena-sector strong, .arena-sector small { display: block; line-height: 1.15; }
@@ -217,8 +220,8 @@ select {
 .arena-seat.free { background: #91a9eb; }
 .arena-seat.selected { background: #2854c7; box-shadow: 0 0 0 2px #fff; }
 .arena-seat.sold, .arena-seat.blocked { background: #858585; cursor: not-allowed; }
-.arena-sector:nth-of-type(odd) { background: #8ba4e8; }
-.arena-sector:hover { filter: brightness(.97); transform: scale(1.03); }
+.arena-sector:nth-of-type(odd) { background: linear-gradient(145deg, #9bb1ed, #819ce3); }
+.arena-sector:hover { filter: brightness(1.035); border-color: rgba(255,255,255,.95); box-shadow: 0 8px 20px rgba(66, 84, 133, .26); }
 .arena-seat:disabled { opacity: .8; }
 .map-hint { margin: 8px 0 0; color: #596273; text-align: center; font-size: 13px; }
 
@@ -234,6 +237,26 @@ select {
 .sector-inner-right { right: 155px; top: 50%; transform: translateY(-50%); background: #6f86c7; }
 .sector-inner-bottom { left: 50%; bottom: 110px; transform: translateX(-50%); width: 116px; background: #6f86c7; }
 .sector-inner-left { left: 155px; top: 50%; transform: translateY(-50%); background: #6f86c7; }
+
+.basketball-arena.stadium-bowl,
+.basketball-arena.compact-pavilion {
+    background: linear-gradient(145deg, #f8fafc, #edf5f2);
+}
+
+.stadium-field {
+    background: linear-gradient(145deg, #5dbb83, #2f9461);
+    border-color: #d9f4df;
+}
+
+.stadium-field::before,
+.stadium-field::after {
+    border-color: rgba(255,255,255,.75);
+}
+
+.stadium-field .court-center-circle { border-color: rgba(255,255,255,.82); }
+.stadium-field .court-hoop { border-color: #fff; border-radius: 2px; }
+.stadium-field .court-hoop-left { left: 9px; width: 16px; }
+.stadium-field .court-hoop-right { right: 9px; width: 16px; }
 
 .sector {
     margin-bottom: 28px;

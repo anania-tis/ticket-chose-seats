@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.modules.events import controller
 from app.modules.events.schemas import EventCreate, EventResponse, EventUpdate
+from app.modules.events.templates import EVENT_TEMPLATES
 
 from app.core.dependencies import get_current_admin
 from app.modules.admins.models import Admin
@@ -28,6 +29,10 @@ def create_event(
 @router.get("/", response_model=list[EventResponse])
 def get_events(db: Session = Depends(get_db)):
     return controller.get_events(db)
+
+@router.get("/templates")
+def get_event_templates():
+    return EVENT_TEMPLATES
 
 @router.get("/{event_id}", response_model=EventResponse)
 def get_event_by_id(

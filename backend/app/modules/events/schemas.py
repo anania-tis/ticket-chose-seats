@@ -8,6 +8,7 @@ class EventBase(BaseModel):
     description: str | None = None
     starts_at: AwareDatetime
     image_url: str | None = None
+    template_key: str = "classic-seating"
 
     @field_validator("starts_at")
     @classmethod

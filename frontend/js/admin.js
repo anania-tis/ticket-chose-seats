@@ -8,6 +8,7 @@ const eventForm = document.getElementById("event-form");
 const logoutButton = document.getElementById("logout-button");
 const adminMessage = document.getElementById("admin-message");
 const adminEvents = document.getElementById("admin-events");
+const eventTemplateSelect = document.getElementById("event-template");
 
 const sectorForm = document.getElementById("sector-form");
 const sectorEventSelect = document.getElementById("sector-event");
@@ -26,6 +27,7 @@ let adminSocket = null;
 let activeSectorId = null;
 let activeSectorName = null;
 let activeEventId = null;
+let eventTemplates = [];
 
 // Controlo da reconexão WebSocket
 let reconnectTimer = null;
@@ -110,6 +112,24 @@ async function login(email, password) {
 // EVENTOS
 // ========================================
 
+async function loadEventTemplates() {
+    eventTemplates = await apiRequest("/events/templates");
+    eventTemplateSelect.replaceChildren();
+
+    eventTemplates.forEach((template) => {
+        const option = document.createElement("option");
+        option.value = template.key;
+        option.textContent = `${template.name} — ${template.description}`;
+        eventTemplateSelect.appendChild(option);
+    });
+}
+
+function getTemplateName(templateKey) {
+    return eventTemplates.find((template) => template.key === templateKey)?.name
+        || templateKey
+        || "Auditório clássico";
+}
+
 function populateEventSelects(events) {
     const selects = [
         sectorEventSelect,
@@ -164,6 +184,7 @@ async function loadEvents() {
         const title = document.createElement("h4");
         const venue = document.createElement("p");
         const date = document.createElement("p");
+        const template = document.createElement("p");
         const editButton = document.createElement("button");
         const deleteButton = document.createElement("button");
 
@@ -173,6 +194,9 @@ async function loadEvents() {
         date.textContent =
             `Data: ${new Date(event.starts_at).toLocaleString("pt-PT")}`;
 
+        template.textContent =
+            `Infraestrutura: ${getTemplateName(event.template_key)}`;
+
         editButton.type = "button";
         editButton.textContent = "Editar";
 
@@ -180,6 +204,7 @@ async function loadEvents() {
             document.getElementById("event-id").value = event.id;
             document.getElementById("event-name").value = event.name;
             document.getElementById("event-venue").value = event.venue;
+            eventTemplateSelect.value = event.template_key || "classic-seating";
             document.getElementById("event-description").value =
                 event.description || "";
             document.getElementById("event-image").value =
@@ -241,6 +266,7 @@ async function loadEvents() {
             title,
             venue,
             date,
+            template,
             editButton,
             deleteButton
         );
@@ -787,6 +813,7 @@ loginForm.addEventListener("submit", async (event) => {
 
         loginForm.reset();
 
+        await loadEventTemplates();
         await loadEvents();
 
         showMessage(
@@ -825,7 +852,9 @@ eventForm.addEventListener("submit", async (event) => {
         ).toISOString(),
 
         image_url:
-            document.getElementById("event-image").value.trim() || null
+            document.getElementById("event-image").value.trim() || null,
+
+        template_key: eventTemplateSelect.value || "classic-seating"
     };
 
     try {

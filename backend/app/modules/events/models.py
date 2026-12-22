@@ -35,3 +35,10 @@ class Event(Base):
         String(500),
         nullable=True
     )
+
+    template_key: Mapped[str] = mapped_column(
+        String(80),
+        nullable=False,
+        default="classic-seating",
+        server_default="classic-seating"
+    )

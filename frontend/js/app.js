@@ -623,8 +623,8 @@ function renderSeatMap() {
         return;
     }
 
-    if (isBasketballEvent()) {
-        renderBasketballMap();
+    if (usesInfrastructureTemplate()) {
+        renderTemplateMap();
         return;
     }
 
@@ -748,9 +748,19 @@ function isBasketballEvent() {
 }
 
 
-function renderBasketballMap() {
+function usesInfrastructureTemplate() {
+    return Boolean(
+        currentEvent?.template_key &&
+        currentEvent.template_key !== "classic-seating"
+    ) || isBasketballEvent();
+}
+
+
+function renderTemplateMap() {
+    const templateKey = currentEvent?.template_key || "basketball-arena";
+    const isBasketball = templateKey === "basketball-arena" || isBasketballEvent();
     const arena = document.createElement("div");
-    arena.className = "basketball-arena";
+    arena.className = `basketball-arena ${templateKey} ${isBasketball ? "is-basketball" : "is-stadium"}`;
     arena.setAttribute("aria-label", "Mapa de assentos da arena de basquetebol");
 
     const toolbar = document.createElement("div");
@@ -766,7 +776,7 @@ function renderBasketballMap() {
     canvas.className = "arena-canvas";
 
     const court = document.createElement("div");
-    court.className = "basketball-court";
+    court.className = `basketball-court ${isBasketball ? "" : "stadium-field"}`;
     court.innerHTML = `
         <div class="court-key">${escapeHTML(currentEvent?.venue || "ARENA")}</div>
         <div class="court-half court-half-left"></div>
