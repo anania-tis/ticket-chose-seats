@@ -196,6 +196,7 @@ function renderTemplatePreview() {
             count: Math.max(0, Math.min(32, Number(value("count")) || 0)),
             rows: Math.max(0, Math.min(26, Number(value("row_count")) || 0)),
             seatsPerRow: Math.max(0, Math.min(64, Number(value("seats_per_row")) || 0)),
+            priceKz: Number(value("price_kz")) || 0,
         };
     }).filter(group => group.count > 0);
     const layout = {
@@ -242,6 +243,8 @@ function renderTemplatePreview() {
                 stroke: "#f8fafc",
                 "stroke-width": 4,
             });
+            const title = addSvg(path, "title", {});
+            title.textContent = `${group.name} ${group.code}${String(localIndex + 1).padStart(2, "0")} · ${group.priceKz.toLocaleString("pt-PT")} Kz por lugar`;
             const middleAngle = (start + end) / 2;
             const labelPoint = mapPoint((inner + outer) / 2, middleAngle);
             const label = addSvg(svg, "text", {
@@ -355,6 +358,26 @@ function editVenueTemplate(template) {
 }
 
 
+function duplicateVenueTemplate(template) {
+    editVenueTemplate(template);
+    editingVenueTemplateId = null;
+    templateNameInput.value = `${template.name} (cópia)`.slice(0, 150);
+    templateKeyInput.disabled = false;
+    templateKeyInput.value = templateNameInput.value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 80);
+    templateKeyInput.dataset.edited = "true";
+    document.getElementById("save-template-button").textContent = "Guardar template";
+    document.getElementById("reset-template-form").textContent = "Limpar";
+    templateMessage.textContent = `Cópia de “${template.name}”. Podes alterar sectores, filas, lugares e preços antes de guardar.`;
+    templateMessage.dataset.type = "info";
+}
+
+
 async function loadVenueTemplates() {
     const templates = await apiRequest("/venues/templates");
     venueTemplateList.replaceChildren();
@@ -392,7 +415,12 @@ async function loadVenueTemplates() {
         editButton.className = "button-secondary";
         editButton.textContent = "Editar template";
         editButton.addEventListener("click", () => editVenueTemplate(template));
-        card.append(title, summary, detail, useButton, editButton);
+        const duplicateButton = document.createElement("button");
+        duplicateButton.type = "button";
+        duplicateButton.className = "button-secondary";
+        duplicateButton.textContent = "Duplicar e configurar";
+        duplicateButton.addEventListener("click", () => duplicateVenueTemplate(template));
+        card.append(title, summary, detail, useButton, editButton, duplicateButton);
         venueTemplateList.appendChild(card);
     });
 }
