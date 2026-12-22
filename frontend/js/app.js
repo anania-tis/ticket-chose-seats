@@ -1062,6 +1062,14 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
     const svg = document.createElementNS(svgNs, "svg");
     svg.classList.add("arena-seating-svg");
     svg.setAttribute("viewBox", "0 0 1200 900");
+    const mapWidth = seatingMap.clientWidth || 760;
+    const canvasWidth = canvas.clientWidth || Math.min(760, mapWidth);
+    const canvasHeight = canvas.clientHeight || (canvasWidth < 700
+        ? Math.max(360, Math.min(520, canvasWidth * 1.42))
+        : 650);
+    const svgScale = Math.min(canvasWidth / 1200, canvasHeight / 900);
+    const seatScreenRadius = Math.min(4.2, 1.5 + Math.max(0, arenaZoom - 1) * .55);
+    const seatRadius = seatScreenRadius / (svgScale * arenaZoom);
     const tiers = { lower: [16, 245, 335, "#87a2e9"], middle: [16, 325, 425, "#708cdb"], upper: [16, 415, 515, "#5874c6"], vip: [8, 525, 600, "#344d99"] };
     const seen = { lower: 0, middle: 0, upper: 0, vip: 0 };
     const point = (radius, angle) => {
@@ -1125,7 +1133,7 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
                     const dot = document.createElementNS(svgNs, "circle");
                     dot.setAttribute("cx", seatPoint[0]);
                     dot.setAttribute("cy", seatPoint[1]);
-                    dot.setAttribute("r", "3");
+                    dot.setAttribute("r", seatRadius.toFixed(2));
                     dot.classList.add("arena-svg-seat", getSeatClass(seat.status, selectedSeats.has(seat.id)));
                     dot.setAttribute("role", "button");
                     dot.setAttribute("tabindex", "0");
@@ -1143,15 +1151,21 @@ function appendArenaSvg(canvas, focusedSector, showSeats) {
         const openSector = () => {
             if (arenaWasDragged) { arenaWasDragged = false; return; }
             focusedSectorId = sector.id;
-            arenaZoom = 1.6;
-            const canvasWidth = canvas.clientWidth || 760;
-            const canvasHeight = canvas.clientHeight || 650;
-            if (sector.geometry?.cx !== undefined) {
-                arenaPan = {
-                    x: canvasWidth / 2 - ((sector.geometry.cx / 1200) * canvasWidth * arenaZoom),
-                    y: canvasHeight / 2 - ((sector.geometry.cy / 900) * canvasHeight * arenaZoom),
-                };
-            }
+            const sectorPoints = [p1, p2, p3, p4];
+            const bounds = {
+                width: Math.max(...sectorPoints.map(value => value[0])) - Math.min(...sectorPoints.map(value => value[0])),
+                height: Math.max(...sectorPoints.map(value => value[1])) - Math.min(...sectorPoints.map(value => value[1])),
+            };
+            const displayScale = Math.min(canvasWidth / 1200, canvasHeight / 900);
+            const fitX = (canvasWidth * .68) / Math.max(1, bounds.width * displayScale);
+            const fitY = (canvasHeight * .68) / Math.max(1, bounds.height * displayScale);
+            arenaZoom = Math.max(1.5, Math.min(6.5, fitX, fitY));
+            const targetX = (canvasWidth - 1200 * displayScale) / 2 + labelPoint[0] * displayScale;
+            const targetY = (canvasHeight - 900 * displayScale) / 2 + labelPoint[1] * displayScale;
+            arenaPan = {
+                x: -arenaZoom * (targetX - canvasWidth / 2),
+                y: -arenaZoom * (targetY - canvasHeight / 2),
+            };
             renderSeatMap();
         };
         group.addEventListener("click", openSector);
@@ -1192,7 +1206,12 @@ function renderTemplateMapV3() {
     arena.appendChild(toolbar);
 
     const changeZoom = (amount) => {
-        arenaZoom = Math.max(.8, Math.min(1.7, Number((arenaZoom + amount).toFixed(1))));
+        const previousZoom = arenaZoom;
+        arenaZoom = Math.max(.8, Math.min(6.5, Number((arenaZoom + amount).toFixed(1))));
+        if (focusedSector && previousZoom > 0) {
+            arenaPan.x *= arenaZoom / previousZoom;
+            arenaPan.y *= arenaZoom / previousZoom;
+        }
         renderSeatMap();
     };
     toolbar.querySelector('[data-zoom="out"]').addEventListener("click", () => changeZoom(-.1));
@@ -1279,7 +1298,8 @@ function renderTemplateMapV3() {
     canvas.addEventListener("pointerdown", event => {
         if (event.target.closest?.(".arena-svg-seat")) return;
         if (event.button !== 0) return;
-        canvas.setPointerCapture(event.pointerId);
+        arenaWasDragged = false;
+        canvas._pointerDown = true;
         canvas._dragStartX = event.clientX;
         canvas._dragStartY = event.clientY;
         canvas._dragOriginX = event.clientX;
@@ -1287,13 +1307,20 @@ function renderTemplateMapV3() {
         canvas.classList.add("is-panning");
     });
     canvas.addEventListener("pointermove", event => {
-        if (!canvas.hasPointerCapture(event.pointerId)) return;
+        if (!canvas._pointerDown || !(event.buttons & 1)) return;
         if (Math.abs(event.clientX - canvas._dragOriginX) > 4 || Math.abs(event.clientY - canvas._dragOriginY) > 4) {
             arenaWasDragged = true;
+            if (!canvas.hasPointerCapture(event.pointerId)) canvas.setPointerCapture(event.pointerId);
             updatePan(event);
         }
     });
     canvas.addEventListener("pointerup", event => {
+        canvas._pointerDown = false;
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+        canvas.classList.remove("is-panning");
+    });
+    canvas.addEventListener("pointercancel", event => {
+        canvas._pointerDown = false;
         if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
         canvas.classList.remove("is-panning");
     });
