@@ -200,6 +200,35 @@ select {
     pointer-events: none;
 }
 
+.arena-seating-svg {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.arena-canvas .arena-sector { display: none; }
+.arena-svg-sector { cursor: pointer; transition: opacity .18s ease; }
+.arena-svg-sector path { transition: fill .18s ease, stroke-width .18s ease, filter .18s ease; }
+.arena-svg-sector:hover path,
+.arena-svg-sector.is-focused path { filter: brightness(1.08) drop-shadow(0 5px 5px rgba(30, 64, 175, .22)); }
+.arena-svg-sector.is-dimmed { opacity: .2; }
+.arena-svg-sector-label {
+    fill: #ffffff;
+    font-size: 22px;
+    font-weight: 800;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: rgba(27, 49, 111, .3);
+    stroke-width: 2px;
+}
+.arena-svg-seat { stroke: #ffffff; stroke-width: 2px; }
+.arena-svg-seat.free { fill: #f8fbff; }
+.arena-svg-seat.selected { fill: #f59e0b; stroke-width: 3px; }
+.arena-svg-seat.sold, .arena-svg-seat.blocked { fill: #737b8d; }
+
 .basketball-court {
     position: absolute;
     z-index: 4;

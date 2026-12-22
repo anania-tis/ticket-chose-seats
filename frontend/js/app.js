@@ -842,6 +842,7 @@ function renderTemplateMapV2() {
     const focusedSector = currentSectors.find(
         sector => String(sector.id) === String(focusedSectorId)
     );
+    const showSeats = Boolean(focusedSector) || arenaZoom >= 1.2;
     const arena = document.createElement("div");
     arena.className = `basketball-arena ${templateKey} ${isBasketball ? "is-basketball" : "is-stadium"}`;
     arena.setAttribute("aria-label", "Mapa de setores da arena");
@@ -884,6 +885,92 @@ function renderTemplateMapV2() {
         <div class="court-center-circle"></div><div class="court-center-line"></div>
         <div class="court-hoop court-hoop-left"></div><div class="court-hoop court-hoop-right"></div>`;
     canvas.appendChild(court);
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.classList.add("arena-seating-svg");
+    svg.setAttribute("viewBox", "0 0 1200 900");
+    const tierConfig = {
+        lower: { count: 16, inner: 255, outer: 318, color: "#87a2e9" },
+        middle: { count: 16, inner: 335, outer: 410, color: "#708cdb" },
+        upper: { count: 16, inner: 428, outer: 505, color: "#5874c6" },
+        vip: { count: 8, inner: 525, outer: 590, color: "#344d99" },
+    };
+    const tierSeen = { lower: 0, middle: 0, upper: 0, vip: 0 };
+    const point = (radius, angle) => {
+        const radians = angle * Math.PI / 180;
+        return [600 + Math.cos(radians) * radius, 450 + Math.sin(radians) * radius * .72];
+    };
+    const sectorPath = (inner, outer, start, end) => {
+        const a = point(inner, start), b = point(outer, start), c = point(outer, end), d = point(inner, end);
+        return `M ${a[0]} ${a[1]} L ${b[0]} ${b[1]} L ${c[0]} ${c[1]} L ${d[0]} ${d[1]} Z`;
+    };
+    currentSectors.forEach((sector, index) => {
+        const ring = sector.tier || "lower";
+        const config = tierConfig[ring] || tierConfig.lower;
+        const ringIndex = tierSeen[ring]++;
+        const sectorAngle = 360 / config.count;
+        const start = -90 + ringIndex * sectorAngle + 1.5;
+        const end = -90 + (ringIndex + 1) * sectorAngle - 1.5;
+        const allSeats = (sector.rows || []).flatMap(row => row.seats || []);
+        const freeSeats = allSeats.filter(seat => seat.status === "FREE").length;
+        const isFocused = focusedSector && String(focusedSector.id) === String(sector.id);
+        const group = document.createElementNS(svgNs, "g");
+        group.classList.add("arena-svg-sector");
+        if (isFocused) group.classList.add("is-focused");
+        if (focusedSector && !isFocused) group.classList.add("is-dimmed");
+        group.setAttribute("role", "button");
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("aria-label", `Abrir sector ${index + 1}, ${sector.name}`);
+        const path = document.createElementNS(svgNs, "path");
+        path.setAttribute("d", sectorPath(config.inner, config.outer, start, end));
+        path.setAttribute("fill", config.color);
+        path.setAttribute("stroke", isFocused ? "#ffffff" : "#e7edff");
+        path.setAttribute("stroke-width", isFocused ? "7" : "3");
+        group.appendChild(path);
+        const labelPoint = point((config.inner + config.outer) / 2, (start + end) / 2);
+        const label = document.createElementNS(svgNs, "text");
+        label.setAttribute("x", labelPoint[0]);
+        label.setAttribute("y", labelPoint[1] + 5);
+        label.setAttribute("text-anchor", "middle");
+        label.classList.add("arena-svg-sector-label");
+        label.textContent = sector.code || String(index + 1).padStart(2, "0");
+        group.appendChild(label);
+        const title = document.createElementNS(svgNs, "title");
+        title.textContent = `${sector.name} · ${freeSeats}/${allSeats.length} livres · ${formatPrice(sector.price_cents)}`;
+        group.appendChild(title);
+        if (showSeats) {
+            const rowCount = Math.max(1, (sector.rows || []).length);
+            (sector.rows || []).forEach((row, rowIndex) => {
+                const radius = config.inner + 10 + ((config.outer - config.inner - 20) * rowIndex / Math.max(1, rowCount - 1));
+                (row.seats || []).forEach((seat, seatIndex) => {
+                    const angle = start + (end - start) * ((seatIndex + .5) / Math.max(1, row.seats.length));
+                    const seatPoint = point(radius, angle);
+                    const dot = document.createElementNS(svgNs, "circle");
+                    dot.setAttribute("cx", seatPoint[0]);
+                    dot.setAttribute("cy", seatPoint[1]);
+                    dot.setAttribute("r", isFocused ? "5" : "3.5");
+                    dot.classList.add("arena-svg-seat", getSeatClass(seat.status, selectedSeats.has(seat.id)));
+                    if (seat.status === "FREE" || selectedSeats.has(seat.id)) {
+                        dot.addEventListener("click", event => { event.stopPropagation(); toggleSeat(seat, row.row, sector); });
+                    }
+                    group.appendChild(dot);
+                });
+            });
+        }
+        const openSector = () => {
+            if (arenaWasDragged) { arenaWasDragged = false; return; }
+            focusedSectorId = sector.id;
+            arenaZoom = Math.max(arenaZoom, 1.2);
+            renderSeatMap();
+        };
+        group.addEventListener("click", openSector);
+        group.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openSector(); }
+        });
+        svg.appendChild(group);
+    });
+    canvas.appendChild(svg);
 
     const positions = ["sector-top", "sector-top-right", "sector-right", "sector-bottom-right", "sector-bottom", "sector-bottom-left", "sector-left", "sector-top-left", "sector-inner-top", "sector-inner-right", "sector-inner-bottom", "sector-inner-left"];
     currentSectors.forEach((sector, index) => {
@@ -961,6 +1048,85 @@ function renderTemplateMapV2() {
     seatingMap.appendChild(arena);
 }
 
+
+function appendArenaSvg(canvas, focusedSector, showSeats) {
+    const svgNs = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.classList.add("arena-seating-svg");
+    svg.setAttribute("viewBox", "0 0 1200 900");
+    const tiers = { lower: [16, 255, 318, "#87a2e9"], middle: [16, 335, 410, "#708cdb"], upper: [16, 428, 505, "#5874c6"], vip: [8, 525, 590, "#344d99"] };
+    const seen = { lower: 0, middle: 0, upper: 0, vip: 0 };
+    const point = (radius, angle) => {
+        const radians = angle * Math.PI / 180;
+        return [600 + Math.cos(radians) * radius, 450 + Math.sin(radians) * radius * .72];
+    };
+    currentSectors.forEach((sector, index) => {
+        const ring = sector.tier || "lower";
+        const [count, inner, outer, color] = tiers[ring] || tiers.lower;
+        const ringIndex = seen[ring]++;
+        const step = 360 / count;
+        const start = -90 + ringIndex * step + 1.5;
+        const end = -90 + (ringIndex + 1) * step - 1.5;
+        const allSeats = (sector.rows || []).flatMap(row => row.seats || []);
+        const isFocused = focusedSector && String(focusedSector.id) === String(sector.id);
+        const group = document.createElementNS(svgNs, "g");
+        group.classList.add("arena-svg-sector");
+        if (isFocused) group.classList.add("is-focused");
+        if (focusedSector && !isFocused) group.classList.add("is-dimmed");
+        group.setAttribute("role", "button");
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("aria-label", `Abrir sector ${index + 1}, ${sector.name}`);
+        const p1 = point(inner, start), p2 = point(outer, start), p3 = point(outer, end), p4 = point(inner, end);
+        const path = document.createElementNS(svgNs, "path");
+        path.setAttribute("d", `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p4[0]} ${p4[1]} Z`);
+        path.setAttribute("fill", color);
+        path.setAttribute("stroke", isFocused ? "#ffffff" : "#e7edff");
+        path.setAttribute("stroke-width", isFocused ? "7" : "3");
+        group.appendChild(path);
+        const labelPoint = point((inner + outer) / 2, (start + end) / 2);
+        const label = document.createElementNS(svgNs, "text");
+        label.setAttribute("x", labelPoint[0]);
+        label.setAttribute("y", labelPoint[1] + 5);
+        label.setAttribute("text-anchor", "middle");
+        label.classList.add("arena-svg-sector-label");
+        label.textContent = sector.code || String(index + 1).padStart(2, "0");
+        group.appendChild(label);
+        const title = document.createElementNS(svgNs, "title");
+        title.textContent = `${sector.name} · ${formatPrice(sector.price_cents)}`;
+        group.appendChild(title);
+        if (showSeats) {
+            const rows = sector.rows || [];
+            rows.forEach((row, rowIndex) => {
+                const radius = inner + 10 + ((outer - inner - 20) * rowIndex / Math.max(1, rows.length - 1));
+                (row.seats || []).forEach((seat, seatIndex) => {
+                    const angle = start + (end - start) * ((seatIndex + .5) / Math.max(1, row.seats.length));
+                    const seatPoint = point(radius, angle);
+                    const dot = document.createElementNS(svgNs, "circle");
+                    dot.setAttribute("cx", seatPoint[0]);
+                    dot.setAttribute("cy", seatPoint[1]);
+                    dot.setAttribute("r", isFocused ? "5" : "3.5");
+                    dot.classList.add("arena-svg-seat", getSeatClass(seat.status, selectedSeats.has(seat.id)));
+                    if (seat.status === "FREE" || selectedSeats.has(seat.id)) {
+                        dot.addEventListener("click", event => { event.stopPropagation(); toggleSeat(seat, row.row, sector); });
+                    }
+                    group.appendChild(dot);
+                });
+            });
+        }
+        const openSector = () => {
+            if (arenaWasDragged) { arenaWasDragged = false; return; }
+            focusedSectorId = sector.id;
+            arenaZoom = Math.max(arenaZoom, 1.2);
+            renderSeatMap();
+        };
+        group.addEventListener("click", openSector);
+        group.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openSector(); }
+        });
+        svg.appendChild(group);
+    });
+    canvas.appendChild(svg);
+}
 
 function renderTemplateMapV3() {
     const templateKey = currentEvent?.template_key || "basketball-arena";
@@ -1040,6 +1206,8 @@ function renderTemplateMapV3() {
         <div class="court-center-circle"></div><div class="court-center-line"></div>
         <div class="court-hoop court-hoop-left"></div><div class="court-hoop court-hoop-right"></div>`;
     canvas.appendChild(court);
+
+    appendArenaSvg(canvas, focusedSector, showSeats);
 
     const positions = ["sector-top", "sector-top-right", "sector-right", "sector-bottom-right", "sector-bottom", "sector-bottom-left", "sector-left", "sector-top-left", "sector-inner-top", "sector-inner-right", "sector-inner-bottom", "sector-inner-left"];
     currentSectors.forEach((sector, index) => {
