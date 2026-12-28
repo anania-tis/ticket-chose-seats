@@ -1,4 +1,6 @@
 
+import uuid
+
 from sqlalchemy.orm import Session
 
 from app.modules.outbox.models import OutboxEvent
@@ -17,15 +19,18 @@ def record_seat_update(
     por confirmar ou reverter toda a transacção.
     """
 
+    idempotency_key = str(uuid.uuid4())
     message = {
         "type": "seats_updated",
         "event_id": event_id,
-        "seat_ids": seat_ids
+        "seat_ids": seat_ids,
+        "idempotency_key": idempotency_key
     }
 
     outbox_event = OutboxEvent(
         event_type="seats_updated",
         event_id=event_id,
+        idempotency_key=idempotency_key,
         payload=message
     )
 

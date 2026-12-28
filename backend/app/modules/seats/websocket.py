@@ -1,5 +1,6 @@
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from redis.exceptions import RedisError
 
 from app.core.redis import redis_client
 
@@ -17,9 +18,9 @@ async def seat_updates(
 
     pubsub = redis_client.pubsub()
 
-    await pubsub.subscribe(channel)
-
     try:
+        await pubsub.subscribe(channel)
+
         async for message in pubsub.listen():
 
             if message["type"] == "message":
@@ -28,7 +29,13 @@ async def seat_updates(
 
     except WebSocketDisconnect:
         print(f"Cliente desconectado do evento {event_id}")
+    except RedisError as error:
+        print(f"Redis indisponível na ligação do evento {event_id}: {error}")
+        await websocket.close(code=1013)
 
     finally:
-        await pubsub.unsubscribe(channel)
+        try:
+            await pubsub.unsubscribe(channel)
+        except RedisError:
+            pass
         await pubsub.aclose()

@@ -24,6 +24,13 @@ class OutboxEvent(Base):
         autoincrement=True
     )
 
+    idempotency_key: Mapped[str] = mapped_column(
+        String(36),
+        nullable=False,
+        unique=True,
+        index=True
+    )
+
     event_type: Mapped[str] = mapped_column(
         String(100),
         nullable=False,
@@ -63,4 +70,10 @@ class OutboxEvent(Base):
     last_error: Mapped[str | None] = mapped_column(
         Text,
         nullable=True
+    )
+
+    failed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        index=True
     )

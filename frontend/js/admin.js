@@ -39,6 +39,7 @@ let editingVenueTemplateId = null;
 // Controlo da reconexão WebSocket
 let reconnectTimer = null;
 let reconnectAttempts = 0;
+let sectorLoadSequence = 0;
 
 const MAX_RECONNECT_DELAY = 30000;
 
@@ -647,6 +648,7 @@ async function loadSectors(eventId) {
 async function loadSectorSeats(sectorId, sectorName) {
     activeSectorId = sectorId;
     activeSectorName = sectorName;
+    const loadSequence = ++sectorLoadSequence;
 
     adminSeats.replaceChildren();
 
@@ -656,6 +658,14 @@ async function loadSectorSeats(sectorId, sectorName) {
                 ? `/seats/event/${activeEventId}/sector/${sectorId}`
                 : `/seats/sector/${sectorId}`
         );
+
+        if (
+            loadSequence !== sectorLoadSequence ||
+            activeSectorId !== sectorId ||
+            activeSectorName !== sectorName
+        ) {
+            return;
+        }
 
         const title = document.createElement("h3");
         title.textContent = `Assentos — ${sectorName}`;
@@ -836,8 +846,10 @@ function connectAdminWebSocket(eventId, isReconnect = false) {
 
     activeEventId = String(eventId);
 
+    const apiUrl = new URL(API_URL);
+    const socketProtocol = apiUrl.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(
-        `ws://127.0.0.1:8000/ws/events/${eventId}`
+        `${socketProtocol}//${apiUrl.host}/ws/events/${eventId}`
     );
 
     adminSocket = socket;

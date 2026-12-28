@@ -110,6 +110,8 @@ def test_template_seat_can_be_blocked_and_unblocked_per_event(template_seat_db):
     assert len(outbox_events) == 1
     assert outbox_events[0].event_id == first_event.id
     assert outbox_events[0].payload["seat_ids"] == [first_seat.id]
+    assert outbox_events[0].payload["idempotency_key"] == outbox_events[0].idempotency_key
+    assert outbox_events[0].failed_at is None
 
     unblocked = unblock_event_seat(db, first_event.id, first_seat.id)
 

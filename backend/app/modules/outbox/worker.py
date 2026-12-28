@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 MAX_RETRY_DELAY = 60
+MAX_ATTEMPTS = 10
 
 
 async def process_one_event() -> float | None:
@@ -36,7 +37,11 @@ async def process_one_event() -> float | None:
     try:
         event = db.scalar(
             select(OutboxEvent)
-            .where(OutboxEvent.published_at.is_(None))
+            .where(
+                OutboxEvent.published_at.is_(None),
+                OutboxEvent.failed_at.is_(None),
+                OutboxEvent.attempts < MAX_ATTEMPTS,
+            )
             .order_by(
                 OutboxEvent.attempts,
                 OutboxEvent.id
@@ -73,6 +78,16 @@ async def process_one_event() -> float | None:
         except Exception as error:
             event.attempts += 1
             event.last_error = str(error)[:2000]
+
+            if event.attempts >= MAX_ATTEMPTS:
+                event.failed_at = db.scalar(select(func.now()))
+                db.commit()
+                logger.error(
+                    "Evento %s entrou em dead-letter após %s tentativas.",
+                    event.id,
+                    event.attempts
+                )
+                return 0
 
             retry_delay = min(
                 2 ** (event.attempts - 1),
