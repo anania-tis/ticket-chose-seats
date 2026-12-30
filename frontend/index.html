@@ -7,7 +7,7 @@
       name="description"
       content="Reserva de bilhetes e assentos para eventos."
     />
-    <title>Ticket Seating | Reserva de Assentos</title>
+    <title>Ticket Seating | Bilhetes e lugares</title>
     <link rel="stylesheet" href="css/style.css" />
     <script src="js/app.js" defer></script>
   </head>
@@ -15,25 +15,43 @@
   <body>
     <header class="header">
       <div class="container">
-        <h1>Ticket Seating</h1>
-        <p>Escolhe o teu lugar. Vive o evento.</p>
+        <a class="brand" href="index.html" aria-label="Ticket Seating — início">
+          <span class="brand-mark" aria-hidden="true">TS</span>
+          <span>
+            <strong>Ticket Seating</strong>
+            <small>Bilhetes para viver ao vivo</small>
+          </span>
+        </a>
+        <a class="header-link" href="admin.html">Área administrativa</a>
       </div>
     </header>
 
-    <main class="container">
-      <section class="event-section">
-        <h2>Seleccionar evento</h2>
+    <main class="container public-main">
+      <section class="event-section" aria-labelledby="event-section-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">ESCOLHE A TUA PRÓXIMA EXPERIÊNCIA</p>
+            <h1 id="event-section-title">Encontra o teu lugar.</h1>
+          </div>
+          <p class="section-intro">Selecciona um evento, explora o mapa real do recinto e escolhe os lugares que preferes.</p>
+        </div>
 
-        <label for="event-select">Evento</label>
-        <select id="event-select">
+        <label for="event-select">Eventos disponíveis</label>
+        <select id="event-select" aria-describedby="event-details">
           <option value="">A carregar eventos...</option>
         </select>
 
         <div id="event-details" class="event-details"></div>
       </section>
 
-      <section class="seating-section">
-        <h2>Mapa de assentos</h2>
+      <section class="seating-section" aria-labelledby="seating-section-title">
+        <div class="section-heading compact">
+          <div>
+            <p class="section-eyebrow">ESCOLHA DO LUGAR</p>
+            <h2 id="seating-section-title">Mapa do recinto</h2>
+          </div>
+          <p class="section-intro">Os lugares disponíveis actualizam-se em tempo real.</p>
+        </div>
 
         <div class="legend"
      role="group"
@@ -55,15 +73,21 @@
         <div id="availability-message" role="status" aria-live="polite"></div>
       </section>
 
-      <section class="booking-section">
-        <h2>Os teus dados</h2>
+      <section class="booking-section" aria-labelledby="booking-section-title">
+        <div class="section-heading compact">
+          <div>
+            <p class="section-eyebrow">QUASE AÍ</p>
+            <h2 id="booking-section-title">Resumo e dados do comprador</h2>
+          </div>
+          <p class="section-intro">Confirma os lugares e o total antes de reservar.</p>
+        </div>
 
         <form id="booking-form">
           <label for="buyer-name">Nome completo</label>
-          <input id="buyer-name" type="text" required maxlength="150" />
+          <input id="buyer-name" type="text" autocomplete="name" required maxlength="150" />
 
           <label for="buyer-email">Email</label>
-          <input id="buyer-email" type="email" required />
+          <input id="buyer-email" type="email" autocomplete="email" required />
 
           <div id="selection-summary" role="status" aria-live="polite"></div>
 
@@ -75,7 +99,7 @@
     </main>
 
     <footer class="footer">
-      <p>Ticket Seating — Sistema de reserva de assentos</p>
+      <p>Ticket Seating <span aria-hidden="true">·</span> Reserva segura de lugares para eventos</p>
     </footer>
   </body>
 </html>

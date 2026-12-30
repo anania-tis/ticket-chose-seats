@@ -31,21 +31,26 @@ def make_order(name, email):
     except HTTPError as error:
         return error.code, error.read().decode("utf-8")
 
-with ThreadPoolExecutor(max_workers=2) as executor:
-    futures = [
-        executor.submit(
-            make_order,
-            "Comprador A",
-            "comprador.a@example.com"
-        ),
-        executor.submit(
-            make_order,
-            "Comprador B",
-            "comprador.b@example.com"
-        )
-    ]
+def main():
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(
+                make_order,
+                "Comprador A",
+                "comprador.a@example.com"
+            ),
+            executor.submit(
+                make_order,
+                "Comprador B",
+                "comprador.b@example.com"
+            )
+        ]
 
-    for future in futures:
-        status, body = future.result()
-        print(f"\nHTTP {status}")
-        print(body)
+        for future in futures:
+            status, body = future.result()
+            print(f"\nHTTP {status}")
+            print(body)
+
+
+if __name__ == "__main__":
+    main()

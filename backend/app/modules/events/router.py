@@ -23,7 +23,12 @@ def create_event(
     db: Session = Depends(get_db),
     admin: Admin = Depends(get_current_admin)
 ):
-    return controller.create_event(db, event_data)
+    try:
+        return controller.create_event(db, event_data)
+    except controller.EventTemplateVersionNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except controller.EventTemplateVersionError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 @router.get("/", response_model=list[EventResponse])
 def get_events(db: Session = Depends(get_db)):
@@ -55,7 +60,12 @@ def update_event(
     db: Session = Depends(get_db),
     admin: Admin = Depends(get_current_admin)
 ):
-    event = controller.update_event(db, event_id, event_data)
+    try:
+        event = controller.update_event(db, event_id, event_data)
+    except controller.EventTemplateVersionNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except controller.EventTemplateVersionError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
     if event is None:
         raise HTTPException(
@@ -66,7 +76,10 @@ def update_event(
     if event is False:
         raise HTTPException(
             status_code=409,
-            detail="Não é possível trocar o template de um evento com encomendas associadas.",
+            detail=(
+                "Não é possível trocar a versão do template de um evento "
+                "com lugares ou encomendas associadas."
+            ),
         )
 
     return event

@@ -13,6 +13,8 @@ const templateForm = document.getElementById("template-form");
 const templateSectorGroups = document.getElementById("template-sector-groups");
 const templateMessage = document.getElementById("template-message");
 const venueTemplateList = document.getElementById("venue-template-list");
+const venueTemplateSearch = document.getElementById("venue-template-search");
+const venueTemplateCount = document.getElementById("venue-template-count");
 const templateCapacitySummary = document.getElementById("template-capacity-summary");
 
 const sectorForm = document.getElementById("sector-form");
@@ -34,6 +36,7 @@ let activeSectorName = null;
 let activeEventId = null;
 let activeEventUsesTemplate = false;
 let eventTemplates = [];
+let venueTemplates = [];
 let editingVenueTemplateId = null;
 
 // Controlo da reconexão WebSocket
@@ -137,7 +140,7 @@ function addTemplateSectorGroup(defaults = {}) {
     const group = document.createElement("fieldset");
     group.className = "template-sector-group";
     group.innerHTML = `
-        <legend>Configuração de sectores</legend>
+        <legend><span class="template-group-title"></span></legend>
         <div class="template-group-grid">
             <label>Prefixo do código<input data-template-field="code_prefix" maxlength="8" value="${defaults.code_prefix || "L"}" required /></label>
             <label>Nome do sector<input data-template-field="name_prefix" maxlength="80" value="${defaults.name_prefix || "Anel inferior"}" required /></label>
@@ -152,6 +155,7 @@ function addTemplateSectorGroup(defaults = {}) {
         <button type="button" class="button-secondary remove-template-group">Remover grupo</button>`;
     group.querySelector('[data-template-field="tier"]').value = defaults.tier || "lower";
     group.querySelector(".remove-template-group").addEventListener("click", () => {
+        if (templateSectorGroups.querySelectorAll(".template-sector-group").length <= 1) return;
         group.remove();
         updateTemplateCapacitySummary();
     });
@@ -160,7 +164,22 @@ function addTemplateSectorGroup(defaults = {}) {
         input.addEventListener("change", updateTemplateCapacitySummary);
     });
     templateSectorGroups.appendChild(group);
+    group.querySelector('[data-template-field="name_prefix"]').addEventListener("input", updateTemplateGroupControls);
+    updateTemplateGroupControls();
     updateTemplateCapacitySummary();
+}
+
+
+function updateTemplateGroupControls() {
+    const groups = [...templateSectorGroups.querySelectorAll(".template-sector-group")];
+    groups.forEach((group, index) => {
+        const title = group.querySelector(".template-group-title");
+        const name = group.querySelector('[data-template-field="name_prefix"]').value.trim();
+        const removeButton = group.querySelector(".remove-template-group");
+        title.textContent = `Grupo ${index + 1}${name ? ` · ${name}` : ""}`;
+        removeButton.disabled = groups.length === 1;
+        removeButton.setAttribute("aria-label", `Remover grupo ${index + 1}${name ? `, ${name}` : ""}`);
+    });
 }
 
 
@@ -173,7 +192,15 @@ function updateTemplateCapacitySummary() {
         sectorCount += count;
         capacity += count * value("row_count") * value("seats_per_row");
     });
-    templateCapacitySummary.textContent = `${sectorCount} sectores · ${capacity.toLocaleString("pt-PT")} lugares gerados`;
+    updateTemplateGroupControls();
+    templateCapacitySummary.replaceChildren();
+    const count = document.createElement("strong");
+    count.textContent = `${sectorCount.toLocaleString("pt-PT")} sectores`;
+    const separator = document.createElement("span");
+    separator.textContent = " · ";
+    const seats = document.createElement("span");
+    seats.textContent = `${capacity.toLocaleString("pt-PT")} lugares no total`;
+    templateCapacitySummary.append(count, separator, seats);
     renderTemplatePreview();
 }
 
@@ -187,7 +214,7 @@ function renderTemplatePreview() {
     const svg = document.createElementNS(svgNs, "svg");
     svg.setAttribute("viewBox", "0 0 1200 900");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Planta de pré-visualização do template");
+    svg.setAttribute("aria-label", "Representação esquemática dos sectores; não é o mapa funcional do evento");
     const groupConfigs = [...templateSectorGroups.querySelectorAll(".template-sector-group")].map(group => {
         const value = field => group.querySelector(`[data-template-field="${field}"]`).value;
         return {
@@ -307,7 +334,14 @@ function renderTemplatePreview() {
         addSvg(svg, "rect", { x: 748, y: 385, width: 62, height: 130, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
     }
     preview.replaceChildren(svg);
-    previewSummary.textContent = `${groupConfigs.reduce((total, group) => total + group.count, 0)} sectores · ${totalSeats.toLocaleString("pt-PT")} lugares · distribuição ilustrativa por anel`;
+    const mapTypeLabels = {
+        "basketball-arena": "Arena de basquetebol",
+        "stadium-bowl": "Estádio",
+        "arena-bowl": "Arena",
+        "conference-hall": "Auditório",
+    };
+    const totalSectors = groupConfigs.reduce((total, group) => total + group.count, 0);
+    previewSummary.textContent = `${mapTypeLabels[mapType] || "Recinto"} · ${totalSectors.toLocaleString("pt-PT")} sectores · ${totalSeats.toLocaleString("pt-PT")} lugares · distribuição esquemática`;
 }
 
 
@@ -388,25 +422,95 @@ function duplicateVenueTemplate(template) {
 
 
 async function loadVenueTemplates() {
-    const templates = await apiRequest("/venues/templates");
-    venueTemplateList.replaceChildren();
+    venueTemplates = await apiRequest("/venues/templates");
+    renderVenueTemplateList();
+}
 
-    if (templates.length === 0) {
-        venueTemplateList.textContent = "Ainda não existem templates de recinto configurados.";
+function renderVenueTemplateList() {
+    const searchTerm = venueTemplateSearch.value.trim().toLocaleLowerCase("pt-PT");
+    const filteredTemplates = venueTemplates
+        .filter(template => [
+            template.name,
+            template.key,
+            template.category,
+            template.description,
+            template.map_type,
+        ].some(value => String(value || "").toLocaleLowerCase("pt-PT").includes(searchTerm)))
+        .sort((first, second) => first.name.localeCompare(second.name, "pt-PT"));
+
+    venueTemplateList.replaceChildren();
+    venueTemplateCount.textContent = venueTemplates.length === 0
+        ? "0 templates"
+        : `${filteredTemplates.length} de ${venueTemplates.length} templates`;
+
+    if (venueTemplates.length === 0) {
+        venueTemplateList.innerHTML = '<p class="template-list-empty">Ainda não existem templates. Cria o primeiro acima.</p>';
+        return;
+    }
+    if (filteredTemplates.length === 0) {
+        venueTemplateList.innerHTML = '<p class="template-list-empty">Nenhum template corresponde à pesquisa.</p>';
         return;
     }
 
-    templates.forEach(template => {
+    const mapTypeLabels = {
+        "basketball-arena": "Arena de basquetebol",
+        "stadium-bowl": "Estádio",
+        "arena-bowl": "Arena",
+        "conference-hall": "Auditório",
+    };
+    filteredTemplates.forEach(template => {
         const card = document.createElement("article");
         card.className = "venue-template-card";
+        const cardHeader = document.createElement("div");
+        cardHeader.className = "venue-template-card-header";
+        const titleBlock = document.createElement("div");
         const title = document.createElement("h4");
         title.textContent = template.name;
-        const summary = document.createElement("p");
-        summary.textContent = `${template.category} · ${template.sector_count} sectores · ${template.capacity.toLocaleString("pt-PT")} lugares`;
-        const detail = document.createElement("p");
-        detail.textContent = template.sectors.map(sector =>
-            `${sector.code}: ${sector.row_count} filas × ${sector.seats_per_row} lugares · ${(sector.price_cents / 100).toLocaleString("pt-PT")} Kz`
-        ).join(" | ");
+        const key = document.createElement("code");
+        key.textContent = template.key;
+        titleBlock.append(title, key);
+        const typeBadge = document.createElement("span");
+        typeBadge.className = "template-type-badge";
+        typeBadge.textContent = mapTypeLabels[template.map_type] || template.category;
+        cardHeader.append(titleBlock, typeBadge);
+
+        const description = document.createElement("p");
+        description.className = "venue-template-description";
+        description.textContent = template.description || "Sem descrição adicional.";
+
+        const stats = document.createElement("dl");
+        stats.className = "venue-template-stats";
+        [
+            ["Sectores", template.sector_count.toLocaleString("pt-PT")],
+            ["Capacidade", `${template.capacity.toLocaleString("pt-PT")} lugares`],
+        ].forEach(([label, value]) => {
+            const item = document.createElement("div");
+            const term = document.createElement("dt");
+            term.textContent = label;
+            const detail = document.createElement("dd");
+            detail.textContent = value;
+            item.append(term, detail);
+            stats.appendChild(item);
+        });
+
+        const composition = document.createElement("details");
+        composition.className = "venue-template-composition";
+        const compositionSummary = document.createElement("summary");
+        compositionSummary.textContent = `Ver composição (${template.sectors.length} sectores)`;
+        const sectorList = document.createElement("ul");
+        template.sectors.forEach(sector => {
+            const item = document.createElement("li");
+            const sectorName = document.createElement("strong");
+            sectorName.textContent = `${sector.code} · ${sector.name}`;
+            const sectorInfo = document.createElement("span");
+            sectorInfo.textContent = `${sector.row_count} filas × ${sector.seats_per_row} lugares · ${(sector.price_cents / 100).toLocaleString("pt-PT")} Kz/lugar`;
+            item.append(sectorName, sectorInfo);
+            sectorList.appendChild(item);
+        });
+        composition.append(compositionSummary, sectorList);
+
+        const actions = document.createElement("div");
+        actions.className = "venue-template-actions";
         const useButton = document.createElement("button");
         useButton.type = "button";
         useButton.className = "button-secondary";
@@ -429,10 +533,13 @@ async function loadVenueTemplates() {
         duplicateButton.className = "button-secondary";
         duplicateButton.textContent = "Duplicar e configurar";
         duplicateButton.addEventListener("click", () => duplicateVenueTemplate(template));
-        card.append(title, summary, detail, useButton, editButton, duplicateButton);
+        actions.append(useButton, editButton, duplicateButton);
+        card.append(cardHeader, description, stats, composition, actions);
         venueTemplateList.appendChild(card);
     });
 }
+
+venueTemplateSearch.addEventListener("input", renderVenueTemplateList);
 
 function getTemplateName(templateKey) {
     return eventTemplates.find((template) => template.key === templateKey)?.name

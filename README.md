@@ -51,10 +51,11 @@ Cada bilhete corresponde a **um assento** desenhado no ecrã. O cliente clica no
 
 | Camada | Tecnologia |
 |---|---|
-| Frontend | React, Vite, TypeScript, Tailwind CSS, TanStack Query |
-| Backend | Node.js, Express, TypeScript, Zod |
-| Base de dados | PostgreSQL + Prisma ORM |
-| Testes | Vitest, Supertest |
+| Frontend | HTML, CSS e JavaScript |
+| Backend | Python, FastAPI, SQLAlchemy, Alembic |
+| Base de dados | PostgreSQL |
+| Cache/tempo real | Redis, WebSocket |
+| Testes | pytest |
 | Ambiente | Docker Compose |
 
 ---
@@ -63,11 +64,12 @@ Cada bilhete corresponde a **um assento** desenhado no ecrã. O cliente clica no
 
 ```
 ticket-chose-seats/
-├── Readme.md
-├── docs/documentation.md   # documentação técnica completa
-├── docker-compose.yml      # PostgreSQL
-├── backend/                # API REST (Express + Prisma)
-└── frontend/               # SPA (React + Vite)
+├── README.md
+├── .env.example
+├── docker-compose.yaml
+├── docs/documentation.md
+├── backend/                # API FastAPI, migrações e worker
+└── frontend/               # Interface estática para clientes e administração
 ```
 
 ---
@@ -75,53 +77,41 @@ ticket-chose-seats/
 ## 🚀 Como correr o projecto
 
 ### Pré-requisitos
-- Node.js 20 LTS ou superior
 - Docker e Docker Compose
-- Git
+- Python 3.12 (apenas para execução fora do Docker)
 
-### 1. Clonar
+### Docker
 ```bash
-git clone <url-do-repositorio>
-cd ticket-chose-seats
-```
-
-### 2. Subir a base de dados
-```bash
-docker compose up -d
-```
-
-### 3. Backend
-```bash
-cd backend
 cp .env.example .env
-npm install
-npx prisma migrate dev
-npm run seed
-npm run dev            # http://localhost:3333
+docker compose up -d --build
+docker compose exec backend alembic upgrade head
 ```
 
-### 4. Frontend
-```bash
-cd frontend
-cp .env.example .env
-npm install
-npm run dev            # http://localhost:5173
-```
+Depois abra:
+- API: http://localhost:8000
+- Documentação: http://localhost:8000/docs
+- Frontend: abra `frontend/index.html` e `frontend/admin.html` através do Live Server
 
 ### Variáveis de ambiente
 
-**backend/.env**
+Copie `.env.example` para `.env` e altere as credenciais antes de usar em produção:
+
 ```env
-PORT=3333
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/tickets
-ADMIN_API_KEY=troque-esta-chave
-MAX_SEATS_PER_ORDER=6
-CORS_ORIGIN=http://localhost:5173
+POSTGRES_USER=admin
+POSTGRES_PASSWORD=password
+POSTGRES_DB=mydatabase
+SECRET_KEY=troque-esta-chave
 ```
 
-**frontend/.env**
-```env
-VITE_API_URL=http://localhost:3333/api
+### Desenvolvimento local sem Docker
+
+```bash
+cd backend
+python -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload
 ```
 
 ---

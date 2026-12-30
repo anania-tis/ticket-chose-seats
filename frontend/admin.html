@@ -5,15 +5,21 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administração | Ticket Booking</title>
+    <title>Administração | Ticket Seating</title>
     <link rel="stylesheet" href="css/admin.css" />
 </head>
 
 <body>
-    <header>
-        <h1>Painel de Administração</h1>
+    <header class="admin-header">
+        <div class="admin-brand">
+            <span class="admin-brand-mark" aria-hidden="true">TS</span>
+            <div>
+                <h1>Ticket Seating</h1>
+                <p>Painel de administração</p>
+            </div>
+        </div>
         <nav>
-            <a href="index.html">Área pública</a>
+            <a href="index.html">Ver área pública</a>
             <button id="logout-button" type="button" hidden>Terminar sessão</button>
         </nav>
     </header>
@@ -76,13 +82,25 @@
                 <div id="admin-events"></div>
             </section>
 
-            <section id="template-management">
-                <h2>Templates de infraestrutura</h2>
-                <p class="template-intro">Cria uma infraestrutura reutilizável. Define grupos de sectores, filas, lugares por fila e o preço inicial por assento. O evento terá disponibilidade e preços próprios.</p>
+            <section id="template-management" aria-labelledby="template-management-title">
+                <div class="template-section-heading">
+                    <div>
+                        <p class="section-eyebrow">RECINTOS REUTILIZÁVEIS</p>
+                        <h2 id="template-management-title">Templates de infraestrutura</h2>
+                        <p class="template-intro">Organiza os sectores por nível e preço. Cada template pode ser reutilizado em vários eventos; a disponibilidade e os preços dos eventos continuam independentes.</p>
+                    </div>
+                </div>
 
                 <div class="template-editor-layout">
                 <form id="template-form">
                     <input id="template-id" type="hidden" />
+                    <div class="template-form-heading">
+                        <div>
+                            <span class="step-badge">1</span>
+                            <h3>Identificação do recinto</h3>
+                        </div>
+                        <p>Define o nome, a categoria e o tipo de mapa.</p>
+                    </div>
                     <div class="template-form-grid">
                         <div>
                             <label for="template-name">Nome do template</label>
@@ -119,28 +137,46 @@
 
                     <div class="template-group-heading">
                         <div>
-                            <h3>Grupos de sectores</h3>
-                            <small>Cada grupo cria vários sectores com a mesma configuração e preço. Cria outro grupo para definir sectores com preços diferentes.</small>
+                            <span class="step-badge">2</span>
+                            <h3>Composição dos sectores</h3>
+                            <small>Agrupa sectores com o mesmo nível, número de filas, lugares e preço.</small>
                         </div>
                         <button type="button" id="add-template-sector-group" class="button-secondary">+ Adicionar grupo</button>
                     </div>
                     <div id="template-sector-groups"></div>
-                    <p id="template-capacity-summary" class="template-capacity-summary"></p>
-                    <small>Alterar preços do template muda os valores padrão para eventos futuros. Os eventos existentes mantêm os seus preços.</small>
+                    <p id="template-capacity-summary" class="template-capacity-summary" aria-live="polite"></p>
+                    <small class="template-pricing-note">O preço é uma referência inicial para novos eventos; os eventos existentes mantêm os próprios preços.</small>
 
-                    <button type="submit" id="save-template-button">Guardar template</button>
-                    <button type="button" id="reset-template-form" class="button-secondary">Limpar</button>
+                    <div class="template-form-actions">
+                        <button type="submit" id="save-template-button">Guardar template</button>
+                        <button type="button" id="reset-template-form" class="button-secondary">Limpar</button>
+                    </div>
                 </form>
 
-                <aside class="template-preview-panel">
-                    <h3>Pré-visualização do recinto</h3>
-                    <div id="template-preview" aria-label="Pré-visualização do mapa do template"></div>
-                    <p id="template-preview-summary">Adiciona sectores para ver a planta.</p>
+                <aside class="template-preview-panel" aria-labelledby="template-preview-title">
+                    <div class="template-preview-heading">
+                        <div>
+                            <span class="section-eyebrow">VISTA DE REFERÊNCIA</span>
+                            <h3 id="template-preview-title">Pré-visualização esquemática</h3>
+                        </div>
+                        <span class="preview-tag">Ilustrativa</span>
+                    </div>
+                    <div id="template-preview" aria-label="Ilustração esquemática do recinto"></div>
+                    <p id="template-preview-summary" aria-live="polite">Adiciona sectores para ver uma distribuição de referência.</p>
+                    <p class="template-preview-note">Esta ilustração não substitui o mapa funcional do recinto. O mapa público usa a configuração real de sectores e lugares do evento.</p>
                 </aside>
                 </div>
 
-                <div id="template-message" role="status"></div>
-                <h3>Templates disponíveis para os eventos</h3>
+                <div id="template-message" role="status" aria-live="polite"></div>
+                <div class="template-catalog-heading">
+                    <div>
+                        <span class="section-eyebrow">BIBLIOTECA</span>
+                        <h3>Templates disponíveis</h3>
+                    </div>
+                    <span id="venue-template-count" class="template-count" aria-live="polite"></span>
+                </div>
+                <label class="template-search-label" for="venue-template-search">Pesquisar templates</label>
+                <input id="venue-template-search" class="template-search" type="search" placeholder="Nome, chave ou categoria" autocomplete="off" />
                 <div id="venue-template-list"></div>
             </section>
 

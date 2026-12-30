@@ -1,5 +1,6 @@
 
 const API_URL = "http://127.0.0.1:8000";
+const MAX_SEATS_PER_ORDER = 6;
 
 // ========================================
 // ESTADO DA APLICAÇÃO
@@ -404,6 +405,7 @@ reconnectAttempts = 0;
 
         seatingMap.innerHTML =
             "<p>Selecciona um evento para visualizar os assentos.</p>";
+        showMessage("");
 
         return;
     }
@@ -454,9 +456,20 @@ reconnectAttempts = 0;
         connectEventSocket(eventId);
 
         // Carrega os estados actuais directamente da API.
-        await refreshSeatMap();
+        const mapUpdated = await refreshSeatMap();
+
+        if (selectionVersion !== eventSelectionVersion) {
+            return;
+        }
+
+        if (!mapUpdated) {
+            return;
+        }
 
         updateSelectionSummary();
+        if (availabilityMessage.textContent === "A carregar evento...") {
+            showMessage("");
+        }
 
         console.log(
             `CLIENTE: evento ${eventId} carregado.`
@@ -1509,6 +1522,10 @@ function toggleSeat(seat, row, sector) {
         selectedSeats.delete(seat.id);
 
     } else {
+        if (selectedSeats.size >= MAX_SEATS_PER_ORDER) {
+            showMessage(`Podes seleccionar até ${MAX_SEATS_PER_ORDER} lugares por encomenda.`, "warning");
+            return;
+        }
 
         selectedSeats.set(seat.id, {
 
@@ -1542,14 +1559,38 @@ function updateSelectionSummary() {
         0
     );
 
-    selectionSummary.textContent = seats.length === 0
+    selectionSummary.replaceChildren();
 
-        ? "Nenhum assento seleccionado."
+    if (seats.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "selection-empty";
+        emptyMessage.textContent = "Ainda não seleccionaste lugares.";
+        selectionSummary.appendChild(emptyMessage);
+    } else {
+        const heading = document.createElement("div");
+        heading.className = "selection-total";
+        const count = document.createElement("span");
+        count.textContent = `${seats.length} de ${MAX_SEATS_PER_ORDER} lugares seleccionados`;
+        const totalLabel = document.createElement("strong");
+        totalLabel.textContent = formatPrice(total);
+        heading.append(count, totalLabel);
 
-        : `${seats.length} assento(s) seleccionado(s) — Total: ${formatPrice(total)}`;
+        const seatList = document.createElement("ul");
+        seatList.className = "selection-seat-list";
+        seats.forEach(seat => {
+            const item = document.createElement("li");
+            const description = document.createElement("span");
+            description.textContent = `${seat.sectorName} · Fila ${seat.row} · Lugar ${seat.number}`;
+            const price = document.createElement("strong");
+            price.textContent = formatPrice(seat.priceCents);
+            item.append(description, price);
+            seatList.appendChild(item);
+        });
+        selectionSummary.append(heading, seatList);
+    }
 
     bookingButton.disabled =
-        seats.length === 0 || !currentEvent;
+        seats.length === 0 || seats.length > MAX_SEATS_PER_ORDER || !currentEvent;
 }
 
 
