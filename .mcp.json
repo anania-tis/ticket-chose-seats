@@ -1,0 +1,62 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "tools": ["*"]
+    },
+    "notion": {
+      "type": "http",
+      "url": "https://mcp.notion.com/mcp",
+      "tools": ["*"]
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp/oauth",
+      "tools": ["*"]
+    },
+    "filesystem": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "filesystem-mcp",
+        "${workspaceFolder}"
+      ]
+    },
+    "sequential-thinking": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "sequential-thinking",
+        "--with",
+        "mcp<2",
+        "mcp-sequential-thinking"
+      ],
+      "tools": ["*"]
+    },
+    "fetch": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mcp-server-fetch"]
+    },
+    "MCP_DOCKER": {
+      "type": "stdio",
+      "command": "docker",
+      "args": [
+        "mcp",
+        "gateway",
+        "run",
+        "--profile",
+        "ticket_chose_seats_testing"
+      ],
+      "tools": ["*"]
+    },
+    "squint": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["squint-mcp"],
+      "tools": ["*"]
+    }
+  }
+}
