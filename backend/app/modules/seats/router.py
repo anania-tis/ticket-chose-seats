@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.modules.seats import controller
-from app.modules.seats.schemas import SectorSeatsResponse
+from app.modules.seats.schemas import (
+    EventSeatMapResponse,
+    SectorSeatsResponse,
+)
 from app.modules.sectors.models import Sector
 
 from app.core.dependencies import get_current_admin
@@ -22,6 +25,20 @@ router = APIRouter(
     prefix="/seats",
     tags=["Seats"]
 )
+
+
+@router.get(
+    "/event/{event_id}/map",
+    response_model=EventSeatMapResponse,
+)
+def get_event_seat_map(
+    event_id: int,
+    db: Session = Depends(get_db),
+):
+    result = controller.get_event_seat_map(db, event_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return result
 
 
 

@@ -108,7 +108,7 @@ Cada requisito tem um código (RF-xx) para ser referido em tarefas, commits e pu
 | RF-06 | Cada assento deve mostrar visualmente o seu estado: **livre**, **seleccionado**, **vendido**. |
 | RF-07 | Assentos vendidos devem estar **desactivados**: não reagem ao clique e têm cursor `not-allowed`. |
 | RF-08 | Ao passar o rato por cima de um assento deve aparecer: sector, fila, número e preço. |
-| RF-09 | O mapa deve actualizar-se automaticamente quando outro utilizador compra um assento (polling a cada 5 s no MVP; WebSocket na fase 5). |
+| RF-09 | O mapa deve reconciliar o estado através da API quando recebe uma notificação WebSocket ou recupera a ligação. |
 
 ### Selecção e compra
 | Código | Descrição |
@@ -515,14 +515,36 @@ A criação de um sector requer que o evento exista.
 
 | Método | Endpoint | Descrição | Acesso |
 |---|---|---|---|
+| GET | `/seats/event/{event_id}/map` | Obter o snapshot completo de sectores, filas, assentos, geometria, preços e estados | Público |
 | GET | `/seats/sector/{sector_id}` | Consultar assentos de um sector | Público |
+| GET | `/seats/event/{event_id}/sector/{sector_id}` | Consultar assentos de um sector associado a um evento | Público |
 | PATCH | `/seats/{seat_id}/block` | Bloquear assento | Admin |
 | PATCH | `/seats/{seat_id}/unblock` | Desbloquear assento | Admin |
+
+O snapshot preserva o formato legado e, quando existe recinto, inclui a geometria persistida do recinto, superfícies, sectores, filas e assentos. Para assentos de evento, o preço e o estado devolvidos pertencem ao respectivo `EventSeat`; os intervalos de preço do sector são calculados a partir desses assentos.
 
 Regras:
 - Um assento vendido não pode ser bloqueado.
 - Apenas um assento bloqueado pode ser desbloqueado.
 - As operações inválidas devolvem HTTP 409.
+
+### 11.4.1. Templates versionados
+
+As operações de ciclo de vida das versões exigem autenticação administrativa. A API mantém as rotas legacy `/venues/templates` separadas das identidades versionadas.
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | `/venues/templates/versioned` | Listar identidades e o resumo da versão mais recente |
+| POST | `/venues/templates/versioned` | Criar identidade lógica com `{ "key": "arena-kassa" }` |
+| GET | `/venues/templates/versioned/{template_id}/versions` | Consultar histórico e estados das versões |
+| POST | `/venues/templates/versioned/{template_id}/versions` | Criar o próximo rascunho com `schema_version` e `document` |
+| GET | `/venues/templates/versioned/{template_id}/versions/{version_id}` | Consultar o documento completo de uma versão |
+| PUT | `/venues/templates/versioned/{template_id}/versions/{version_id}` | Actualizar um rascunho |
+| POST | `/venues/templates/versioned/{template_id}/versions/{version_id}/validate` | Validar um rascunho contra o contrato geométrico |
+| POST | `/venues/templates/versioned/{template_id}/versions/{version_id}/publish` | Publicar uma versão validada |
+| POST | `/venues/templates/versioned/{template_id}/versions/{version_id}/retire` | Retirar uma versão publicada, preservando o histórico |
+
+As transições permitidas são `DRAFT → VALIDATED → PUBLISHED → RETIRED`. As versões históricas não são editáveis; publicar uma versão não materializa nem altera recintos ou eventos existentes. Chaves duplicadas devolvem HTTP 409, versões ou identidades inexistentes devolvem HTTP 404 e documentos inválidos devolvem HTTP 422.
 
 ### 11.5. Encomendas
 
@@ -619,9 +641,7 @@ O mapa de assentos distingue os seguintes estados:
 - Vendido (`SOLD`).
 - Bloqueado (`BLOCKED`).
 
-Os assentos vendidos e bloqueados não podem ser seleccionados.
-
-O frontend actualiza periodicamente o mapa de assentos para reflectir alterações efectuadas por outros utilizadores.
+Os assentos vendidos e bloqueados não podem ser seleccionados. O cliente carrega o snapshot através de `GET /seats/event/{event_id}/map`; as notificações WebSocket `seats_updated` e a recuperação da ligação desencadeiam nova consulta REST, que permanece a fonte autoritativa do estado.
 
 ### 12.2. Interface administrativa
 
@@ -682,7 +702,7 @@ O processo inclui:
 2. Verificar se o evento existe e ainda não começou.
 3. Validar os assentos solicitados.
 4. Verificar a disponibilidade dos assentos.
-5. Calcular os preços com base nos sectores.
+5. Calcular os preços a partir de `EventSeat.price_cents` para eventos com recinto, ou do preço do sector no formato legado.
 6. Criar a encomenda.
 7. Criar os respectivos bilhetes.
 8. Actualizar os estados dos assentos para `SOLD`.

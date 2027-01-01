@@ -36,7 +36,11 @@
           <p class="section-intro">Selecciona um evento, explora o mapa real do recinto e escolhe os lugares que preferes.</p>
         </div>
 
-        <label for="event-select">Eventos disponíveis</label>
+        <div id="event-cards" class="event-card-grid" role="group" aria-label="Eventos disponíveis">
+          <p>Os eventos disponíveis serão apresentados aqui.</p>
+        </div>
+
+        <label for="event-select">Ou selecciona um evento pela lista</label>
         <select id="event-select" aria-describedby="event-details">
           <option value="">A carregar eventos...</option>
         </select>

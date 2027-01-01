@@ -18,7 +18,12 @@ from app.modules.orders.models import Order
 from app.modules.tickets.models import Ticket
 
 from app.modules.outbox.service import record_seat_update
-from app.modules.venues.models import EventSeat, VenueSeat, VenueSector
+from app.modules.venues.models import (
+    EventSeat,
+    VenueRow,
+    VenueSeat,
+    VenueSector,
+)
 
 class OrderError(Exception):
     pass
@@ -65,18 +70,21 @@ def get_ticket_details(db: Session, order_id: uuid.UUID):
     for ticket, order, event in rows:
         if ticket.event_seat_id:
             physical = db.execute(
-                select(VenueSeat, VenueSector)
+                select(VenueSeat, VenueSector, VenueRow)
                 .join(VenueSector, VenueSeat.venue_sector_id == VenueSector.id)
                 .join(EventSeat, EventSeat.venue_seat_id == VenueSeat.id)
+                .outerjoin(VenueRow, VenueSeat.venue_row_id == VenueRow.id)
                 .where(EventSeat.id == ticket.event_seat_id)
-            ).first()
-            seat, sector = physical
+            ).one()
+            seat, sector, venue_row = physical
+            row_label = venue_row.label if venue_row is not None else seat.row
         else:
             seat, sector = db.execute(
                 select(Seat, Sector)
                 .join(Sector, Seat.sector_id == Sector.id)
                 .where(Seat.id == ticket.seat_id)
             ).one()
+            row_label = seat.row
         result.append({
             "id": ticket.id,
             "code": ticket.code,
@@ -85,7 +93,7 @@ def get_ticket_details(db: Session, order_id: uuid.UUID):
             "event_date": event.starts_at,
             "venue": event.venue,
             "sector": sector.name,
-            "row": seat.row,
+            "row": row_label,
             "seat_number": seat.number,
             "price_cents": ticket.price_cents,
             "buyer_name": order.buyer_name,
@@ -132,7 +140,10 @@ def create_order(db: Session, order_data):
             for event_seat, venue_seat, sector in seat_rows:
                 if event_seat.status != "FREE":
                     raise SeatsUnavailableError("One or more seats are no longer available")
-            total_cents = sum(sector.default_price_cents for _, _, sector in seat_rows)
+            total_cents = sum(
+                event_seat.price_cents
+                for event_seat, _, _ in seat_rows
+            )
         else:
             seat_rows = db.execute(
             select(Seat, Sector)
@@ -170,7 +181,12 @@ def create_order(db: Session, order_data):
             if event.venue_id:
                 event_seat, venue_seat, sector = row
                 event_seat.status = "SOLD"
-                ticket = Ticket(code=str(uuid.uuid4()).upper(), order_id=order.id, event_seat_id=event_seat.id, price_cents=sector.default_price_cents)
+                ticket = Ticket(
+                    code=str(uuid.uuid4()).upper(),
+                    order_id=order.id,
+                    event_seat_id=event_seat.id,
+                    price_cents=event_seat.price_cents,
+                )
             else:
                 seat, sector = row
                 seat.status = "SOLD"

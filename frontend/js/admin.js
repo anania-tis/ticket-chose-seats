@@ -16,6 +16,19 @@ const venueTemplateList = document.getElementById("venue-template-list");
 const venueTemplateSearch = document.getElementById("venue-template-search");
 const venueTemplateCount = document.getElementById("venue-template-count");
 const templateCapacitySummary = document.getElementById("template-capacity-summary");
+const versionedTemplateIdentityForm = document.getElementById("versioned-template-identity-form");
+const versionedTemplateKeyInput = document.getElementById("versioned-template-key");
+const versionedTemplateSelect = document.getElementById("versioned-template-select");
+const versionedTemplateVersions = document.getElementById("versioned-template-versions");
+const versionedTemplateSchema = document.getElementById("versioned-template-schema");
+const versionedTemplateDocument = document.getElementById("versioned-template-document");
+const versionedTemplateMessage = document.getElementById("versioned-template-message");
+const versionedTemplateVersionState = document.getElementById("versioned-template-version-state");
+const createVersionedTemplateDraftButton = document.getElementById("create-versioned-template-draft");
+const saveVersionedTemplateDraftButton = document.getElementById("save-versioned-template-draft");
+const validateVersionedTemplateButton = document.getElementById("validate-versioned-template");
+const publishVersionedTemplateButton = document.getElementById("publish-versioned-template");
+const retireVersionedTemplateButton = document.getElementById("retire-versioned-template");
 
 const sectorForm = document.getElementById("sector-form");
 const sectorEventSelect = document.getElementById("sector-event");
@@ -38,6 +51,9 @@ let activeEventUsesTemplate = false;
 let eventTemplates = [];
 let venueTemplates = [];
 let editingVenueTemplateId = null;
+let selectedVersionedTemplateId = null;
+let selectedVersionedTemplateVersion = null;
+let versionedTemplateActionInProgress = false;
 
 // Controlo da reconexão WebSocket
 let reconnectTimer = null;
@@ -426,6 +442,203 @@ async function loadVenueTemplates() {
     renderVenueTemplateList();
 }
 
+
+function setVersionedTemplateMessage(message, type = "info") {
+    versionedTemplateMessage.textContent = message;
+    versionedTemplateMessage.dataset.type = type;
+}
+
+
+function getVersionedTemplateStatusLabel(status) {
+    return {
+        DRAFT: "Rascunho",
+        VALIDATED: "Validada",
+        PUBLISHED: "Publicada",
+        RETIRED: "Retirada",
+    }[status] || status;
+}
+
+
+function updateVersionedTemplateControls() {
+    const hasIdentity = selectedVersionedTemplateId !== null;
+    const status = selectedVersionedTemplateVersion?.status;
+    const busy = versionedTemplateActionInProgress;
+
+    versionedTemplateSchema.disabled = !hasIdentity || busy;
+    versionedTemplateDocument.disabled = !hasIdentity || busy;
+    createVersionedTemplateDraftButton.disabled = !hasIdentity || busy;
+    saveVersionedTemplateDraftButton.disabled = status !== "DRAFT" || busy;
+    validateVersionedTemplateButton.disabled = status !== "DRAFT" || busy;
+    publishVersionedTemplateButton.disabled = status !== "VALIDATED" || busy;
+    retireVersionedTemplateButton.disabled = status !== "PUBLISHED" || busy;
+}
+
+
+function renderVersionedTemplateVersionState(version) {
+    selectedVersionedTemplateVersion = version;
+    if (!version) {
+        versionedTemplateVersionState.textContent =
+            selectedVersionedTemplateId === null
+                ? "Selecciona uma versão ou cria uma identidade."
+                : "Esta identidade ainda não tem versões.";
+        versionedTemplateSchema.value = "1.0";
+        versionedTemplateDocument.value = "";
+    } else {
+        versionedTemplateVersionState.textContent =
+            `v${version.version_number} · ${getVersionedTemplateStatusLabel(version.status)} · ` +
+            new Date(version.created_at).toLocaleString("pt-PT");
+        versionedTemplateSchema.value = version.schema_version;
+        versionedTemplateDocument.value = JSON.stringify(version.document, null, 2);
+    }
+    updateVersionedTemplateControls();
+}
+
+
+async function loadVersionedTemplateVersion(templateId, versionId) {
+    try {
+        const version = await apiRequest(
+            `/venues/templates/versioned/${templateId}/versions/${versionId}`
+        );
+        renderVersionedTemplateVersionState(version);
+        [...versionedTemplateVersions.querySelectorAll("[data-version-id]")].forEach(button => {
+            button.setAttribute(
+                "aria-pressed",
+                String(Number(button.dataset.versionId) === Number(versionId)),
+            );
+        });
+    } catch (error) {
+        setVersionedTemplateMessage(error.message, "error");
+    }
+}
+
+
+async function loadVersionedTemplateHistory(templateId, selectedVersionId = null) {
+    selectedVersionedTemplateId = Number(templateId);
+    const versions = await apiRequest(
+        `/venues/templates/versioned/${templateId}/versions`
+    );
+    versionedTemplateVersions.replaceChildren();
+
+    if (versions.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = "Ainda não existem versões para esta identidade.";
+        versionedTemplateVersions.appendChild(empty);
+        renderVersionedTemplateVersionState(null);
+        return;
+    }
+
+    versions.forEach(version => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "versioned-template-version";
+        button.dataset.versionId = String(version.id);
+        button.setAttribute("aria-pressed", "false");
+
+        const title = document.createElement("strong");
+        title.textContent = `v${version.version_number}`;
+        const status = document.createElement("span");
+        status.className = `versioned-template-status status-${version.status.toLowerCase()}`;
+        status.textContent = getVersionedTemplateStatusLabel(version.status);
+        const created = document.createElement("small");
+        created.textContent = new Date(version.created_at).toLocaleString("pt-PT");
+        button.append(title, status, created);
+        button.addEventListener("click", () => {
+            loadVersionedTemplateVersion(templateId, version.id);
+        });
+        versionedTemplateVersions.appendChild(button);
+    });
+
+    const targetVersionId = selectedVersionId === null
+        ? versions[versions.length - 1].id
+        : selectedVersionId;
+    await loadVersionedTemplateVersion(templateId, targetVersionId);
+}
+
+
+async function loadVersionedTemplates(selectedTemplateId = null, selectedVersionId = null) {
+    const templates = await apiRequest("/venues/templates/versioned");
+    const previousValue = selectedTemplateId === null
+        ? versionedTemplateSelect.value
+        : String(selectedTemplateId);
+    versionedTemplateSelect.replaceChildren();
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Selecciona uma identidade";
+    versionedTemplateSelect.appendChild(placeholder);
+
+    templates.forEach(template => {
+        const option = document.createElement("option");
+        option.value = String(template.id);
+        option.textContent = template.latest_version
+            ? `${template.key} · v${template.latest_version.version_number} · ${getVersionedTemplateStatusLabel(template.latest_version.status)}`
+            : `${template.key} · sem versões`;
+        versionedTemplateSelect.appendChild(option);
+    });
+
+    const exists = templates.some(template => String(template.id) === previousValue);
+    selectedVersionedTemplateId = exists ? Number(previousValue) : null;
+    versionedTemplateSelect.value = exists ? previousValue : "";
+    if (exists) {
+        await loadVersionedTemplateHistory(previousValue, selectedVersionId);
+    } else {
+        versionedTemplateVersions.replaceChildren();
+        const empty = document.createElement("p");
+        empty.textContent = "Selecciona uma identidade para consultar o histórico.";
+        versionedTemplateVersions.appendChild(empty);
+        renderVersionedTemplateVersionState(null);
+    }
+}
+
+
+function readVersionedTemplateWritePayload() {
+    try {
+        const document = JSON.parse(versionedTemplateDocument.value);
+        if (!document || typeof document !== "object" || Array.isArray(document)) {
+            throw new Error("O documento do template tem de ser um objecto JSON.");
+        }
+        return {
+            schema_version: versionedTemplateSchema.value.trim(),
+            document,
+        };
+    } catch (error) {
+        setVersionedTemplateMessage(
+            error instanceof SyntaxError
+                ? `JSON inválido: ${error.message}`
+                : error.message,
+            "error",
+        );
+        return null;
+    }
+}
+
+
+async function runVersionedTemplateAction(action, successMessage) {
+    if (versionedTemplateActionInProgress) return;
+    versionedTemplateActionInProgress = true;
+    updateVersionedTemplateControls();
+    setVersionedTemplateMessage("A processar a versão...");
+
+    try {
+        const version = await action();
+        renderVersionedTemplateVersionState(version);
+        setVersionedTemplateMessage(successMessage, "success");
+        try {
+            await loadVersionedTemplates(selectedVersionedTemplateId, version.id);
+        } catch (refreshError) {
+            setVersionedTemplateMessage(
+                `${successMessage} Não foi possível actualizar o histórico: ${refreshError.message}`,
+                "warning",
+            );
+        }
+    } catch (error) {
+        setVersionedTemplateMessage(error.message, "error");
+    } finally {
+        versionedTemplateActionInProgress = false;
+        updateVersionedTemplateControls();
+    }
+}
+
 function renderVenueTemplateList() {
     const searchTerm = venueTemplateSearch.value.trim().toLocaleLowerCase("pt-PT");
     const filteredTemplates = venueTemplates
@@ -727,8 +940,12 @@ async function loadSectors(eventId) {
 
             title.textContent = sector.name;
 
-            price.textContent =
-                `Preço por assento: ${(sector.price_cents / 100).toLocaleString("pt-PT")} Kz`;
+            const priceMinimum = sector.price_min_cents ?? sector.price_cents;
+            const priceMaximum = sector.price_max_cents ?? sector.price_cents;
+            const priceLabel = priceMinimum === priceMaximum
+                ? `${(priceMinimum / 100).toLocaleString("pt-PT")} Kz`
+                : `${(priceMinimum / 100).toLocaleString("pt-PT")}–${(priceMaximum / 100).toLocaleString("pt-PT")} Kz`;
+            price.textContent = `Preço por assento: ${priceLabel}`;
 
             viewButton.type = "button";
             viewButton.textContent = "Ver assentos";
@@ -1343,6 +1560,128 @@ templateForm.addEventListener("submit", async event => {
 resetTemplateBuilder();
 
 
+versionedTemplateIdentityForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const key = versionedTemplateKeyInput.value.trim();
+    try {
+        const template = await apiRequest("/venues/templates/versioned", {
+            method: "POST",
+            body: JSON.stringify({ key }),
+        });
+        versionedTemplateIdentityForm.reset();
+        setVersionedTemplateMessage(
+            `Identidade “${template.key}” criada. Adiciona agora um documento geométrico para criar a primeira versão.`,
+            "success",
+        );
+        try {
+            await loadVersionedTemplates(template.id);
+        } catch (refreshError) {
+            setVersionedTemplateMessage(
+                `Identidade criada, mas a lista não foi actualizada: ${refreshError.message}`,
+                "warning",
+            );
+        }
+    } catch (error) {
+        setVersionedTemplateMessage(error.message, "error");
+    }
+});
+
+document.getElementById("refresh-versioned-templates").addEventListener("click", async () => {
+    try {
+        await loadVersionedTemplates();
+        setVersionedTemplateMessage("Lista e histórico actualizados.", "success");
+    } catch (error) {
+        setVersionedTemplateMessage(error.message, "error");
+    }
+});
+
+versionedTemplateSelect.addEventListener("change", async () => {
+    if (!versionedTemplateSelect.value) {
+        selectedVersionedTemplateId = null;
+        selectedVersionedTemplateVersion = null;
+        versionedTemplateVersions.replaceChildren();
+        const empty = document.createElement("p");
+        empty.textContent = "Selecciona uma identidade para consultar o histórico.";
+        versionedTemplateVersions.appendChild(empty);
+        renderVersionedTemplateVersionState(null);
+        return;
+    }
+    try {
+        await loadVersionedTemplateHistory(versionedTemplateSelect.value);
+        setVersionedTemplateMessage("");
+    } catch (error) {
+        setVersionedTemplateMessage(error.message, "error");
+    }
+});
+
+createVersionedTemplateDraftButton.addEventListener("click", () => {
+    const payload = readVersionedTemplateWritePayload();
+    if (!payload || selectedVersionedTemplateId === null) return;
+    const templateId = selectedVersionedTemplateId;
+    runVersionedTemplateAction(
+        () => apiRequest(
+            `/venues/templates/versioned/${templateId}/versions`,
+            { method: "POST", body: JSON.stringify(payload) },
+        ),
+        "Novo rascunho criado.",
+    );
+});
+
+saveVersionedTemplateDraftButton.addEventListener("click", () => {
+    const payload = readVersionedTemplateWritePayload();
+    if (!payload || selectedVersionedTemplateId === null || !selectedVersionedTemplateVersion) return;
+    const templateId = selectedVersionedTemplateId;
+    const versionId = selectedVersionedTemplateVersion.id;
+    runVersionedTemplateAction(
+        () => apiRequest(
+            `/venues/templates/versioned/${templateId}/versions/${versionId}`,
+            { method: "PUT", body: JSON.stringify(payload) },
+        ),
+        "Rascunho guardado.",
+    );
+});
+
+validateVersionedTemplateButton.addEventListener("click", () => {
+    if (selectedVersionedTemplateId === null || !selectedVersionedTemplateVersion) return;
+    const templateId = selectedVersionedTemplateId;
+    const versionId = selectedVersionedTemplateVersion.id;
+    runVersionedTemplateAction(
+        () => apiRequest(
+            `/venues/templates/versioned/${templateId}/versions/${versionId}/validate`,
+            { method: "POST" },
+        ),
+        "Documento validado pelo backend.",
+    );
+});
+
+publishVersionedTemplateButton.addEventListener("click", () => {
+    if (selectedVersionedTemplateId === null || !selectedVersionedTemplateVersion) return;
+    const templateId = selectedVersionedTemplateId;
+    const versionId = selectedVersionedTemplateVersion.id;
+    runVersionedTemplateAction(
+        () => apiRequest(
+            `/venues/templates/versioned/${templateId}/versions/${versionId}/publish`,
+            { method: "POST" },
+        ),
+        "Versão publicada.",
+    );
+});
+
+retireVersionedTemplateButton.addEventListener("click", () => {
+    if (selectedVersionedTemplateId === null || !selectedVersionedTemplateVersion) return;
+    const templateId = selectedVersionedTemplateId;
+    const versionId = selectedVersionedTemplateVersion.id;
+    runVersionedTemplateAction(
+        () => apiRequest(
+            `/venues/templates/versioned/${templateId}/versions/${versionId}/retire`,
+            { method: "POST" },
+        ),
+        "Publicação retirada; o histórico foi preservado.",
+    );
+});
+
+updateVersionedTemplateControls();
+
 // ========================================
 // LOGIN
 // ========================================
@@ -1373,6 +1712,7 @@ loginForm.addEventListener("submit", async (event) => {
 
         await loadEventTemplates();
         await loadVenueTemplates();
+        await loadVersionedTemplates();
         await loadEvents();
 
         showMessage(
@@ -1541,6 +1881,15 @@ logoutButton.addEventListener("click", () => {
     adminSectors.replaceChildren();
     adminSeats.replaceChildren();
     eventStatistics.replaceChildren();
+    versionedTemplateSelect.replaceChildren();
+    const versionedPlaceholder = document.createElement("option");
+    versionedPlaceholder.value = "";
+    versionedPlaceholder.textContent = "Selecciona uma identidade";
+    versionedTemplateSelect.appendChild(versionedPlaceholder);
+    versionedTemplateVersions.replaceChildren();
+    versionedTemplateDocument.value = "";
+    selectedVersionedTemplateId = null;
+    renderVersionedTemplateVersionState(null);
 
     eventForm.reset();
     sectorForm.reset();

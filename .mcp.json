@@ -57,6 +57,17 @@
       "command": "uvx",
       "args": ["squint-mcp"],
       "tools": ["*"]
+    },
+	"website-inspector": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${workspaceFolder}/tools/website-inspector",
+        "python",
+        "website_inspector_mcp.py"
+      ]
     }
   }
 }

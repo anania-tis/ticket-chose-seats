@@ -108,7 +108,7 @@ select {
 
 /* Mapa de arena para eventos de basquetebol */
 .basketball-arena {
-    min-width: 760px;
+    min-width: 0;
     padding: 8px 10px 18px;
     background: linear-gradient(145deg, #f8fafc, #eef2f7);
     border-radius: 18px;
@@ -138,6 +138,69 @@ select {
     border-color: #111;
     background: #111;
     color: #fff;
+}
+
+.ticket-quantity-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    border: 1px solid #d7dee9;
+    border-radius: 22px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ticket-quantity-control button {
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: #eef2ff;
+    color: #1e3a8a;
+    line-height: 1;
+}
+
+.ticket-quantity-control button:disabled,
+.map-filter-reset:disabled {
+    cursor: not-allowed;
+    opacity: .48;
+}
+
+.ticket-quantity-control output {
+    min-width: 18px;
+    text-align: center;
+}
+
+.price-filter {
+    display: grid;
+    gap: 2px;
+    flex: 0 0 180px;
+    margin: 0;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.price-filter input {
+    width: 100%;
+    padding: 0;
+    accent-color: #1e3a8a;
+}
+
+.map-filter-reset {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 18px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-size: 12px;
 }
 
 .map-state { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: #475569; font-size: 12px; font-weight: 700; }
@@ -220,6 +283,10 @@ select {
 .arena-canvas .arena-sector { display: none; }
 .arena-svg-sector { cursor: pointer; transition: opacity .18s ease; }
 .arena-svg-sector path { transition: fill .18s ease, stroke-width .18s ease, filter .18s ease; }
+.arena-svg-sector-shape { stroke: #e7edff; stroke-width: 2px; }
+.arena-svg-surface { fill: #e8edf5; stroke: #ffffff; stroke-width: 3px; }
+.arena-svg-row { fill: none; stroke: rgba(15, 23, 42, .24); stroke-width: 1px; pointer-events: none; }
+.geometry-map .arena-canvas::before { display: none; }
 .arena-svg-sector:hover path,
 .arena-svg-sector.is-focused path { filter: brightness(1.08) drop-shadow(0 5px 5px rgba(30, 64, 175, .22)); }
 .arena-svg-sector.is-dimmed { opacity: .2; }
@@ -237,6 +304,29 @@ select {
 .arena-svg-seat.selected { fill: #f59e0b; stroke: #78350f; stroke-width: 2.5px; cursor: pointer; }
 .arena-svg-seat.sold { fill: #ef4444; cursor: not-allowed; }
 .arena-svg-seat.blocked { fill: #64748b; cursor: not-allowed; }
+.arena-svg-seat.price-filtered { opacity: .16; pointer-events: none; }
+
+.map-seat-fallback {
+    margin-top: 12px;
+    padding: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.map-seat-fallback h3,
+.map-seat-fallback h4,
+.map-seat-fallback p {
+    margin-bottom: 8px;
+}
+
+.map-seat-fallback-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin: 8px 0;
+}
 
 .basketball-court {
     position: absolute;
@@ -643,6 +733,208 @@ select {
 
 .seat-button {
     position: relative;
+}
+
+.event-card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0 18px;
+}
+
+.event-card-grid > p {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.event-card-grid > .event-card-more {
+    padding: 3px 2px 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.event-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid #dfe7f1;
+    border-radius: 13px;
+    background: #fff;
+    color: var(--text-primary);
+    text-align: left;
+    box-shadow: 0 3px 12px rgba(27, 52, 86, .04);
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.event-card:hover {
+    border-color: #9db6d8;
+    box-shadow: 0 8px 20px rgba(27, 52, 86, .1);
+    transform: translateY(-2px);
+}
+
+.event-card[aria-pressed="true"] {
+    border-color: var(--brand-blue);
+    box-shadow: 0 0 0 2px rgba(47, 104, 191, .18), 0 7px 18px rgba(27, 52, 86, .08);
+}
+
+.event-card-image,
+.event-card-fallback {
+    display: grid;
+    width: 100%;
+    height: 132px;
+    flex: 0 0 auto;
+    place-items: center;
+    overflow: hidden;
+    background: linear-gradient(135deg, #17335d, #4777a6 56%, #d3945f);
+}
+
+.event-card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.event-card-fallback {
+    background:
+        radial-gradient(ellipse at 70% 30%, rgba(255,255,255,.2), transparent 35%),
+        linear-gradient(135deg, #17335d, #4777a6 58%, #b7784e);
+    color: #fff;
+}
+
+.event-card-fallback span {
+    display: grid;
+    width: 48px;
+    height: 48px;
+    place-items: center;
+    border: 1px solid rgba(255,255,255,.55);
+    border-radius: 15px;
+    background: rgba(255,255,255,.12);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .04em;
+}
+
+.event-card-content {
+    display: grid;
+    width: 100%;
+    gap: 5px;
+    padding: 12px 13px 14px;
+}
+
+.event-card-title {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--brand-ink);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.event-card-meta {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.event-card-date {
+    color: var(--brand-blue);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.event-details {
+    margin-top: 12px;
+}
+
+.arena-svg-court {
+    pointer-events: none;
+}
+
+.arena-svg-court-floor {
+    fill: #c9824d;
+    stroke: #f7e5d1;
+    stroke-width: 5px;
+}
+
+.arena-svg-court-marking {
+    fill: none;
+    stroke: rgba(255, 248, 238, .92);
+    stroke-width: 4px;
+}
+
+.arena-svg-court-key {
+    fill: rgba(247, 215, 177, .24);
+    stroke: rgba(255, 248, 238, .92);
+    stroke-width: 3px;
+}
+
+.arena-svg-court-hoop {
+    fill: none;
+    stroke: #f8f2e8;
+    stroke-width: 4px;
+}
+
+@media (min-width: 1000px) {
+    .booking-section .section-heading {
+        display: block;
+    }
+
+    .booking-section .section-intro {
+        max-width: none;
+        margin-top: 8px;
+    }
+}
+
+@media (max-width: 760px) {
+    .event-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .booking-section .section-heading {
+        display: block;
+    }
+
+    .booking-section .section-intro {
+        max-width: none;
+        margin-top: 8px;
+    }
+}
+
+@media (max-width: 430px) {
+    .event-card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .event-card {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr);
+        align-items: stretch;
+    }
+
+    .event-card-image,
+    .event-card-fallback {
+        height: 100%;
+        min-height: 104px;
+    }
+
+    .event-card-fallback span {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+    }
+
+    .event-card-content {
+        align-content: center;
+        padding: 10px 11px;
+    }
 }
 
 :root {

@@ -38,6 +38,8 @@ class SectorResponse(BaseModel):
     event_id: int
     name: str
     price_cents: int
+    price_min_cents: int | None = None
+    price_max_cents: int | None = None
     code: str | None = None
     tier: str | None = None
     geometry: dict | None = None

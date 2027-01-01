@@ -1,6 +1,50 @@
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class VenueTemplateIdentityCreate(BaseModel):
+    key: str = Field(
+        min_length=3,
+        max_length=80,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    )
+
+
+class VenueTemplateVersionWrite(BaseModel):
+    schema_version: str = Field(min_length=1, max_length=20)
+    document: dict[str, Any]
+
+
+class VenueTemplateVersionSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    template_id: int
+    template_key: str
+    version_number: int
+    schema_version: str
+    status: str
+    name: str | None
+    description: str | None
+    created_at: datetime
+    validated_at: datetime | None
+    published_at: datetime | None
+    created_by_admin_id: int | None
+
+
+class VenueTemplateVersionResponse(VenueTemplateVersionSummary):
+    document: dict[str, Any]
+
+
+class VenueTemplateVersionedIdentityResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    key: str
+    created_at: datetime
+    latest_version: VenueTemplateVersionSummary | None
 
 
 class VenueSectorGroupCreate(BaseModel):

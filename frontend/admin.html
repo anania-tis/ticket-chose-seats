@@ -178,6 +178,61 @@
                 <label class="template-search-label" for="venue-template-search">Pesquisar templates</label>
                 <input id="venue-template-search" class="template-search" type="search" placeholder="Nome, chave ou categoria" autocomplete="off" />
                 <div id="venue-template-list"></div>
+
+                <section class="versioned-template-management" aria-labelledby="versioned-template-title">
+                    <div class="template-catalog-heading">
+                        <div>
+                            <span class="section-eyebrow">HISTÓRICO IMUTÁVEL</span>
+                            <h3 id="versioned-template-title">Versões de templates</h3>
+                        </div>
+                        <button id="refresh-versioned-templates" type="button" class="button-secondary">Actualizar lista</button>
+                    </div>
+                    <p class="versioned-template-intro">Cria rascunhos a partir de documentos geométricos, valida-os e publica versões sem alterar versões históricas. A publicação não materializa nem altera recintos existentes.</p>
+                    <div id="versioned-template-message" role="status" aria-live="polite"></div>
+
+                    <div class="versioned-template-grid">
+                        <div class="versioned-template-sidebar">
+                            <form id="versioned-template-identity-form">
+                                <label for="versioned-template-key">Nova identidade lógica</label>
+                                <div class="versioned-template-identity-row">
+                                    <input id="versioned-template-key" type="text" minlength="3" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="arena-kassa" required />
+                                    <button type="submit">Criar identidade</button>
+                                </div>
+                            </form>
+
+                            <label for="versioned-template-select">Template versionado</label>
+                            <select id="versioned-template-select">
+                                <option value="">Selecciona uma identidade</option>
+                            </select>
+
+                            <h4>Histórico de versões</h4>
+                            <div id="versioned-template-versions" class="versioned-template-versions" aria-live="polite">
+                                <p>Selecciona uma identidade para consultar o histórico.</p>
+                            </div>
+                        </div>
+
+                        <div class="versioned-template-editor">
+                            <div class="versioned-template-editor-heading">
+                                <div>
+                                    <h4>Documento geométrico</h4>
+                                    <p id="versioned-template-version-state">Selecciona uma versão ou cria uma identidade.</p>
+                                </div>
+                                <label for="versioned-template-schema">Schema
+                                    <input id="versioned-template-schema" type="text" maxlength="20" value="1.0" />
+                                </label>
+                            </div>
+                            <label for="versioned-template-document">JSON do template</label>
+                            <textarea id="versioned-template-document" rows="18" spellcheck="false" placeholder="O documento deve respeitar o contrato geométrico de templates."></textarea>
+                            <div class="versioned-template-actions">
+                                <button id="create-versioned-template-draft" type="button" disabled>Criar próxima versão</button>
+                                <button id="save-versioned-template-draft" type="button" class="button-secondary" disabled>Guardar rascunho</button>
+                                <button id="validate-versioned-template" type="button" class="button-secondary" disabled>Validar</button>
+                                <button id="publish-versioned-template" type="button" disabled>Publicar</button>
+                                <button id="retire-versioned-template" type="button" class="button-secondary" disabled>Retirar publicação</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </section>
 
             <!-- RF-04: Gestão de sectores e assentos -->

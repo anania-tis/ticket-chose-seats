@@ -23,8 +23,12 @@ let arenaWasDragged = false;
 
 let currentEvent = null;
 let currentSectors = [];
+let currentVenue = null;
+let ticketQuantity = 1;
+let priceFilterMaxCents = null;
 
 const eventSelect = document.getElementById("event-select");
+const eventCards = document.getElementById("event-cards");
 const eventDetails = document.getElementById("event-details");
 const seatingMap = document.getElementById("seating-map");
 const availabilityMessage = document.getElementById("availability-message");
@@ -119,6 +123,102 @@ async function apiRequest(path, options = {}) {
 // CARREGAR EVENTOS
 // ========================================
 
+function updateEventCardSelection(eventId) {
+    eventCards.querySelectorAll("[data-event-id]").forEach(card => {
+        card.setAttribute(
+            "aria-pressed",
+            String(String(card.dataset.eventId) === String(eventId)),
+        );
+    });
+}
+
+
+function renderEventCards(events, totalCount = events.length) {
+    eventCards.replaceChildren();
+    if (events.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = "Não existem eventos futuros disponíveis.";
+        eventCards.appendChild(empty);
+        return;
+    }
+
+    events.forEach(event => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "event-card";
+        card.dataset.eventId = String(event.id);
+        card.setAttribute("aria-pressed", "false");
+
+        const imageBox = document.createElement("span");
+        imageBox.className = "event-card-image";
+        imageBox.setAttribute("aria-hidden", "true");
+
+        const showFallback = () => {
+            imageBox.classList.remove("event-card-image");
+            imageBox.classList.add("event-card-fallback");
+            imageBox.replaceChildren();
+            const mark = document.createElement("span");
+            mark.textContent = event.name
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map(word => word[0])
+                .join("")
+                .toUpperCase() || "TS";
+            imageBox.appendChild(mark);
+        };
+
+        if (event.image_url) {
+            const image = document.createElement("img");
+            image.src = event.image_url;
+            image.alt = "";
+            image.loading = "lazy";
+            image.decoding = "async";
+            image.addEventListener("error", showFallback, { once: true });
+            imageBox.appendChild(image);
+        } else {
+            showFallback();
+        }
+
+        const content = document.createElement("span");
+        content.className = "event-card-content";
+        const title = document.createElement("span");
+        title.className = "event-card-title";
+        title.textContent = event.name;
+        const venue = document.createElement("span");
+        venue.className = "event-card-meta";
+        venue.textContent = event.venue || "Local a confirmar";
+        const date = document.createElement("span");
+        date.className = "event-card-date";
+        const startsAt = new Date(event.starts_at);
+        date.textContent = Number.isNaN(startsAt.getTime())
+            ? "Data a confirmar"
+            : startsAt.toLocaleDateString("pt-AO", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+            });
+        content.append(title, venue, date);
+        card.append(imageBox, content);
+        card.addEventListener("click", () => {
+            eventSelect.value = String(event.id);
+            updateEventCardSelection(event.id);
+            selectEvent(event.id);
+        });
+        eventCards.appendChild(card);
+    });
+
+    if (totalCount > events.length) {
+        const moreEvents = document.createElement("p");
+        moreEvents.className = "event-card-more";
+        moreEvents.textContent =
+            `A mostrar ${events.length} de ${totalCount} eventos. Usa a lista completa para ver os restantes.`;
+        eventCards.appendChild(moreEvents);
+    }
+}
+
+
 async function loadEvents() {
 
     try {
@@ -128,9 +228,13 @@ async function loadEvents() {
         eventSelect.innerHTML =
             '<option value="">Selecciona um evento</option>';
 
-        const upcomingEvents = events.filter(
-            event => new Date(event.starts_at) > new Date()
-        );
+        const upcomingEvents = events
+            .filter(event => new Date(event.starts_at) > new Date())
+            .sort(
+                (first, second) =>
+                    new Date(first.starts_at).getTime() -
+                    new Date(second.starts_at).getTime(),
+            );
 
         upcomingEvents.forEach(event => {
 
@@ -142,6 +246,8 @@ async function loadEvents() {
             eventSelect.appendChild(option);
         });
 
+        renderEventCards(upcomingEvents.slice(0, 6), upcomingEvents.length);
+
         if (upcomingEvents.length === 0) {
 
             eventSelect.innerHTML =
@@ -151,6 +257,7 @@ async function loadEvents() {
         }
 
         eventSelect.value = upcomingEvents[0].id;
+        updateEventCardSelection(upcomingEvents[0].id);
 
         await selectEvent(upcomingEvents[0].id);
 
@@ -158,6 +265,10 @@ async function loadEvents() {
 
         eventSelect.innerHTML =
             '<option value="">Erro ao carregar eventos</option>';
+        eventCards.replaceChildren();
+        const errorMessage = document.createElement("p");
+        errorMessage.textContent = "Não foi possível carregar os eventos.";
+        eventCards.appendChild(errorMessage);
 
         showMessage(
             `Não foi possível carregar eventos: ${error.message}`,
@@ -394,6 +505,9 @@ reconnectAttempts = 0;
 
     currentEvent = null;
     currentSectors = [];
+    currentVenue = null;
+    ticketQuantity = 1;
+    priceFilterMaxCents = null;
 
     confirmationSection.hidden = true;
 
@@ -425,6 +539,7 @@ reconnectAttempts = 0;
         }
 
         currentEvent = eventData;
+        updateEventCardSelection(eventId);
 
         eventDetails.innerHTML = `
             <h3>${escapeHTML(currentEvent.name)}</h3>
@@ -444,28 +559,25 @@ reconnectAttempts = 0;
             </p>
         `;
 
-        currentSectors = await apiRequest(
-            `/sectors/event/${eventId}`
+        const seatMap = await apiRequest(
+            `/seats/event/${eventId}/map`
         );
 
         if (selectionVersion !== eventSelectionVersion) {
             return;
         }
 
+        if (Number(seatMap.event_id) !== Number(eventId)) {
+            throw new Error("A API devolveu um mapa de outro evento.");
+        }
+
+        currentVenue = seatMap.venue;
+        currentSectors = seatMap.sectors;
+
         // Liga o cliente ao WebSocket do evento.
         connectEventSocket(eventId);
 
-        // Carrega os estados actuais directamente da API.
-        const mapUpdated = await refreshSeatMap();
-
-        if (selectionVersion !== eventSelectionVersion) {
-            return;
-        }
-
-        if (!mapUpdated) {
-            return;
-        }
-
+        renderSeatMap();
         updateSelectionSummary();
         if (availabilityMessage.textContent === "A carregar evento...") {
             showMessage("");
@@ -505,16 +617,12 @@ async function refreshSeatMap() {
 
         refreshPending = true;
 
-        await refreshPromise;
-
-        return true;
+        return await refreshPromise;
     }
 
     refreshInProgress = true;
 
     refreshPromise = (async () => {
-
-        let success = true;
 
         try {
 
@@ -528,36 +636,27 @@ async function refreshSeatMap() {
                     return false;
                 }
 
-                const updatedSectors = [];
+                const selectionVersion = eventSelectionVersion;
+                const seatMap = await apiRequest(
+                    `/seats/event/${eventId}/map`
+                );
 
-                // Consulta o estado actual de cada sector.
-                for (const sector of currentSectors) {
+                if (
+                    !currentEvent ||
+                    Number(currentEvent.id) !== Number(eventId) ||
+                    selectionVersion !== eventSelectionVersion
+                ) {
+                    return false;
+                }
 
-                    const seatsPath = currentEvent.venue_id
-                        ? `/seats/event/${eventId}/sector/${sector.id}`
-                        : `/seats/sector/${sector.id}`;
-                    const seatData = await apiRequest(seatsPath);
-
-                    // Se o evento mudou durante a consulta,
-                    // não utiliza os dados antigos.
-                    if (
-                        !currentEvent ||
-                        Number(currentEvent.id) !== Number(eventId)
-                    ) {
-                        return false;
-                    }
-
-                    updatedSectors.push({
-                        ...sector,
-                        rows: seatData.rows
-                    });
+                if (Number(seatMap.event_id) !== Number(eventId)) {
+                    throw new Error("A API devolveu um mapa de outro evento.");
                 }
 
                 const unavailableSeats = [];
+                const refreshedSelection = new Map();
 
-                // Remove da selecção os assentos que
-                // já não estão livres.
-                for (const sector of updatedSectors) {
+                for (const sector of seatMap.sectors) {
 
                     for (const row of sector.rows || []) {
 
@@ -565,23 +664,35 @@ async function refreshSeatMap() {
 
                             const selected = selectedSeats.get(seat.id);
 
-                            if (
-                                selected &&
-                                seat.status !== "FREE"
-                            ) {
-
-                                unavailableSeats.push(
-                                    `${row.row}${String(seat.number).padStart(2, "0")}`
-                                );
-
-                                selectedSeats.delete(seat.id);
+                            if (!selected) {
+                                continue;
                             }
+
+                            if (seat.status !== "FREE") {
+                                unavailableSeats.push(
+                                    `${sector.name}, ${row.row}${String(seat.number).padStart(2, "0")}`
+                                );
+                                continue;
+                            }
+
+                            refreshedSelection.set(seat.id, {
+                                ...selected,
+                                number: seat.number,
+                                row: row.row,
+                                sectorId: sector.id,
+                                sectorName: sector.name,
+                                priceCents: getSeatPrice(seat, sector),
+                            });
                         }
                     }
                 }
 
-                // Guarda os dados actualizados.
-                currentSectors = updatedSectors;
+                currentSectors = seatMap.sectors;
+                currentVenue = seatMap.venue;
+                selectedSeats.clear();
+                for (const [seatId, seat] of refreshedSelection) {
+                    selectedSeats.set(seatId, seat);
+                }
 
                 // Desenha novamente o mapa.
                 renderSeatMap();
@@ -600,7 +711,7 @@ async function refreshSeatMap() {
                 // a consulta, repete a actualização.
             } while (refreshPending);
 
-            return success;
+            return true;
 
         } catch (error) {
 
@@ -645,9 +756,12 @@ function renderSeatMap() {
     }
 
     if (usesInfrastructureTemplate()) {
-        renderTemplateMapV3();
+        renderVenueGeometryMap();
         return;
     }
+
+    seatingMap.appendChild(createSeatMapToolbar());
+    updateTicketQuantityControls();
 
     currentSectors.forEach(sector => {
 
@@ -686,68 +800,9 @@ function renderSeatMap() {
             rowElement.appendChild(rowLabel);
 
             (row.seats || []).forEach(seat => {
-
-                const button = document.createElement("button");
-
-                const isSelected = selectedSeats.has(seat.id);
-
-                const isAvailable = seat.status === "FREE";
-
-                let statusLabel = "indisponível";
-
-                if (isSelected) {
-
-                    statusLabel = "seleccionado";
-
-                } else if (seat.status === "FREE") {
-
-                    statusLabel = "livre";
-
-                } else if (seat.status === "SOLD") {
-
-                    statusLabel = "vendido";
-
-                } else if (seat.status === "BLOCKED") {
-
-                    statusLabel = "bloqueado";
-                }
-
-                button.type = "button";
-
-                button.className =
-                    `seat-button ${getSeatClass(seat.status, isSelected)}`;
-
-                button.textContent = seat.number;
-
-                button.setAttribute(
-                    "aria-label",
-                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`
+                rowElement.appendChild(
+                    createSeatButton(seat, row.row, sector)
                 );
-
-                button.setAttribute(
-                    "aria-pressed",
-                    String(isSelected)
-                );
-
-                button.title =
-                    `Sector ${sector.name}, fila ${row.row}, assento ${seat.number}: ${statusLabel}`;
-
-                // BLOCKED e SOLD nunca podem ser seleccionados.
-                button.disabled = !isAvailable && !isSelected;
-
-                if (isAvailable || isSelected) {
-
-                    button.addEventListener("click", () => {
-
-                        toggleSeat(
-                            seat,
-                            row.row,
-                            sector
-                        );
-                    });
-                }
-
-                rowElement.appendChild(button);
             });
 
             sectorElement.appendChild(rowElement);
@@ -773,7 +828,7 @@ function isBasketballEvent() {
 
 
 function usesInfrastructureTemplate() {
-    return Boolean(currentEvent?.venue_id) || isBasketballEvent();
+    return Boolean(currentVenue);
 }
 
 
@@ -1459,27 +1514,1003 @@ function renderTemplateMapV3() {
 }
 
 
+function getSeatPrice(seat, sector) {
+    if (Number.isInteger(seat.price_cents)) {
+        return seat.price_cents;
+    }
+
+    return Number.isInteger(sector.price_cents)
+        ? sector.price_cents
+        : 0;
+}
+
+
+function getSectorPriceLabel(sector) {
+    const minimum = sector.price_min_cents ?? sector.price_cents;
+    const maximum = sector.price_max_cents ?? sector.price_cents;
+
+    if (!Number.isInteger(minimum)) {
+        return "Preço indisponível";
+    }
+
+    if (minimum === maximum) {
+        return formatPrice(minimum);
+    }
+
+    return `${formatPrice(minimum)}–${formatPrice(maximum)}`;
+}
+
+
+function getMapPriceBounds() {
+    const prices = currentSectors.flatMap(sector =>
+        (sector.rows || []).flatMap(row =>
+            (row.seats || [])
+                .filter(seat => seat.status === "FREE")
+                .map(seat => getSeatPrice(seat, sector))
+        )
+    );
+
+    if (prices.length === 0) {
+        return { min: 0, max: 0 };
+    }
+
+    return {
+        min: Math.min(...prices),
+        max: Math.max(...prices),
+    };
+}
+
+
+function isSeatFilteredOut(seat, sector) {
+    return (
+        seat.status === "FREE" &&
+        !selectedSeats.has(seat.id) &&
+        priceFilterMaxCents !== null &&
+        getSeatPrice(seat, sector) > priceFilterMaxCents
+    );
+}
+
+
+function normalizedPoint(point, width, height) {
+    const x = Number(point?.x);
+    const y = Number(point?.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        return null;
+    }
+
+    return { x: x * width, y: y * height };
+}
+
+
+function rectanglePoints(centerX, centerY, width, height, rotationDegrees) {
+    const radians = rotationDegrees * Math.PI / 180;
+    const cosine = Math.cos(radians);
+    const sine = Math.sin(radians);
+
+    return [
+        [-width / 2, -height / 2],
+        [width / 2, -height / 2],
+        [width / 2, height / 2],
+        [-width / 2, height / 2],
+    ].map(([x, y]) => ({
+        x: centerX + x * cosine - y * sine,
+        y: centerY + x * sine + y * cosine,
+    }));
+}
+
+
+function pointsPath(points, close = true) {
+    if (points.length < (close ? 3 : 2)) {
+        return null;
+    }
+
+    const path = `M ${points.map(point => `${point.x} ${point.y}`).join(" L ")}`;
+    return close ? `${path} Z` : path;
+}
+
+
+function getGeometryPoints(geometry, width, height) {
+    if (!geometry) {
+        return null;
+    }
+
+    if (
+        Number.isFinite(Number(geometry.cx)) &&
+        Number.isFinite(Number(geometry.cy)) &&
+        Number.isFinite(Number(geometry.width)) &&
+        Number.isFinite(Number(geometry.height))
+    ) {
+        return rectanglePoints(
+            Number(geometry.cx),
+            Number(geometry.cy),
+            Number(geometry.width),
+            Number(geometry.height),
+            Number(geometry.rotation) || 0,
+        );
+    }
+
+    if (geometry.shape === "rectangle") {
+        const center = normalizedPoint(geometry.center, width, height);
+        if (!center) return null;
+        return rectanglePoints(
+            center.x,
+            center.y,
+            Number(geometry.width) * width,
+            Number(geometry.height) * height,
+            Number(geometry.rotation_deg) || 0,
+        );
+    }
+
+    if (geometry.shape === "polygon" && Array.isArray(geometry.points)) {
+        const points = geometry.points.map(point =>
+            normalizedPoint(point, width, height)
+        );
+        return points.every(Boolean) ? points : null;
+    }
+
+    return null;
+}
+
+
+function geometryPath(geometry, width, height) {
+    if (!geometry) {
+        return null;
+    }
+
+    const points = getGeometryPoints(geometry, width, height);
+    if (points) {
+        return pointsPath(points);
+    }
+
+    if (geometry.shape === "circle") {
+        const center = normalizedPoint(geometry.center, width, height);
+        const radius = Number(geometry.radius) * Math.min(width, height);
+        if (!center || !Number.isFinite(radius) || radius <= 0) return null;
+        return [
+            `M ${center.x - radius} ${center.y}`,
+            `a ${radius} ${radius} 0 1 0 ${radius * 2} 0`,
+            `a ${radius} ${radius} 0 1 0 ${-radius * 2} 0 Z`,
+        ].join(" ");
+    }
+
+    if (geometry.shape === "arc") {
+        const center = normalizedPoint(geometry.center, width, height);
+        const outerRadius = Number(geometry.outer_radius) * Math.min(width, height);
+        const innerRadius = Number(geometry.inner_radius || 0) * Math.min(width, height);
+        const start = Number(geometry.start_angle_deg);
+        const end = Number(geometry.end_angle_deg);
+        if (
+            !center ||
+            !Number.isFinite(outerRadius) ||
+            outerRadius <= 0 ||
+            !Number.isFinite(start) ||
+            !Number.isFinite(end)
+        ) {
+            return null;
+        }
+
+        const clockwise = geometry.clockwise !== false;
+        const sweep = clockwise
+            ? (end - start + 360) % 360
+            : (start - end + 360) % 360;
+        const largeArc = sweep > 180 ? 1 : 0;
+        const sweepFlag = clockwise ? 1 : 0;
+        const pointAt = (radius, angle) => ({
+            x: center.x + Math.cos(angle * Math.PI / 180) * radius,
+            y: center.y + Math.sin(angle * Math.PI / 180) * radius,
+        });
+        const outerStart = pointAt(outerRadius, start);
+        const outerEnd = pointAt(outerRadius, end);
+        const arcPath = [
+            `M ${outerStart.x} ${outerStart.y}`,
+            `A ${outerRadius} ${outerRadius} 0 ${largeArc} ${sweepFlag} ${outerEnd.x} ${outerEnd.y}`,
+        ];
+
+        if (innerRadius > 0) {
+            const innerEnd = pointAt(innerRadius, end);
+            const innerStart = pointAt(innerRadius, start);
+            arcPath.push(
+                `L ${innerEnd.x} ${innerEnd.y}`,
+                `A ${innerRadius} ${innerRadius} 0 ${largeArc} ${sweepFlag ? 0 : 1} ${innerStart.x} ${innerStart.y}`,
+                "Z",
+            );
+        } else {
+            arcPath.push(`L ${center.x} ${center.y}`, "Z");
+        }
+        return arcPath.join(" ");
+    }
+
+    return null;
+}
+
+
+function geometryCenter(geometry, width, height) {
+    if (
+        Number.isFinite(Number(geometry?.cx)) &&
+        Number.isFinite(Number(geometry?.cy))
+    ) {
+        return { x: Number(geometry.cx), y: Number(geometry.cy) };
+    }
+
+    if (geometry?.shape === "arc") {
+        const center = normalizedPoint(geometry.center, width, height);
+        const innerRadius = Number(geometry.inner_radius || 0) *
+            Math.min(width, height);
+        const outerRadius = Number(geometry.outer_radius) *
+            Math.min(width, height);
+        const start = Number(geometry.start_angle_deg);
+        const end = Number(geometry.end_angle_deg);
+        if (
+            !center ||
+            !Number.isFinite(innerRadius) ||
+            !Number.isFinite(outerRadius) ||
+            !Number.isFinite(start) ||
+            !Number.isFinite(end)
+        ) {
+            return null;
+        }
+        const clockwise = geometry.clockwise !== false;
+        const sweep = clockwise
+            ? (end - start + 360) % 360
+            : (start - end + 360) % 360;
+        const middleAngle = (
+            start + (clockwise ? sweep / 2 : -sweep / 2)
+        ) * Math.PI / 180;
+        const radius = (innerRadius + outerRadius) / 2;
+        return {
+            x: center.x + Math.cos(middleAngle) * radius,
+            y: center.y + Math.sin(middleAngle) * radius,
+        };
+    }
+
+    if (geometry?.center) {
+        return normalizedPoint(geometry.center, width, height);
+    }
+
+    if (geometry?.shape === "polygon" && Array.isArray(geometry.points)) {
+        const points = geometry.points.map(point =>
+            normalizedPoint(point, width, height)
+        );
+        if (!points.every(Boolean)) return null;
+        return {
+            x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+            y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+        };
+    }
+
+    return null;
+}
+
+
+function geometryBounds(geometry, width, height) {
+    const points = getGeometryPoints(geometry, width, height);
+    if (points) {
+        return {
+            left: Math.min(...points.map(point => point.x)),
+            right: Math.max(...points.map(point => point.x)),
+            top: Math.min(...points.map(point => point.y)),
+            bottom: Math.max(...points.map(point => point.y)),
+        };
+    }
+
+    if (geometry?.shape === "arc") {
+        const center = normalizedPoint(geometry.center, width, height);
+        const outerRadius = Number(geometry.outer_radius) *
+            Math.min(width, height);
+        const innerRadius = Number(geometry.inner_radius || 0) *
+            Math.min(width, height);
+        const start = Number(geometry.start_angle_deg);
+        const end = Number(geometry.end_angle_deg);
+        if (
+            !center ||
+            !Number.isFinite(outerRadius) ||
+            outerRadius <= 0 ||
+            !Number.isFinite(innerRadius) ||
+            !Number.isFinite(start) ||
+            !Number.isFinite(end)
+        ) {
+            return null;
+        }
+
+        const clockwise = geometry.clockwise !== false;
+        const sweep = clockwise
+            ? (end - start + 360) % 360
+            : (start - end + 360) % 360;
+        const angles = [start, end];
+        [0, 90, 180, 270].forEach(angle => {
+            const distance = clockwise
+                ? (angle - start + 360) % 360
+                : (start - angle + 360) % 360;
+            if (distance <= sweep) angles.push(angle);
+        });
+        const radii = innerRadius > 0
+            ? [innerRadius, outerRadius]
+            : [0, outerRadius];
+        const arcPoints = angles.flatMap(angle =>
+            radii.map(radius => ({
+                x: center.x + Math.cos(angle * Math.PI / 180) * radius,
+                y: center.y + Math.sin(angle * Math.PI / 180) * radius,
+            }))
+        );
+        return {
+            left: Math.min(...arcPoints.map(point => point.x)),
+            right: Math.max(...arcPoints.map(point => point.x)),
+            top: Math.min(...arcPoints.map(point => point.y)),
+            bottom: Math.max(...arcPoints.map(point => point.y)),
+        };
+    }
+
+    const center = geometryCenter(geometry, width, height);
+    if (!center) return null;
+
+    const radius = geometry.shape === "circle"
+        ? Number(geometry.radius) * Math.min(width, height)
+        : geometry.shape === "arc"
+            ? Number(geometry.outer_radius) * Math.min(width, height)
+            : null;
+    if (!Number.isFinite(radius)) {
+        return { left: center.x, right: center.x, top: center.y, bottom: center.y };
+    }
+
+    return {
+        left: center.x - radius,
+        right: center.x + radius,
+        top: center.y - radius,
+        bottom: center.y + radius,
+    };
+}
+
+
+function rowPolylinePoints(row, width, height) {
+    if (row.geometry?.shape !== "polyline" || !Array.isArray(row.geometry.points)) {
+        return null;
+    }
+    const points = row.geometry.points.map(point =>
+        normalizedPoint(point, width, height)
+    );
+    return points.length >= 2 && points.every(Boolean) ? points : null;
+}
+
+
+function interpolatePolyline(points, fraction) {
+    const lengths = [];
+    let totalLength = 0;
+    for (let index = 1; index < points.length; index += 1) {
+        const length = Math.hypot(
+            points[index].x - points[index - 1].x,
+            points[index].y - points[index - 1].y,
+        );
+        lengths.push(length);
+        totalLength += length;
+    }
+    if (totalLength === 0) return points[0];
+
+    let remaining = totalLength * fraction;
+    for (let index = 0; index < lengths.length; index += 1) {
+        if (remaining <= lengths[index] || index === lengths.length - 1) {
+            const segmentLength = lengths[index] || 1;
+            const progress = Math.min(1, remaining / segmentLength);
+            return {
+                x: points[index].x + (points[index + 1].x - points[index].x) * progress,
+                y: points[index].y + (points[index + 1].y - points[index].y) * progress,
+            };
+        }
+        remaining -= lengths[index];
+    }
+    return points[points.length - 1];
+}
+
+
+function seatGeometryPosition(seat, row, sector, seatIndex, width, height) {
+    const seatGeometry = seat.geometry || {};
+    const position = seatGeometry.position || (
+        Number.isFinite(Number(seatGeometry.x)) &&
+        Number.isFinite(Number(seatGeometry.y))
+            ? seatGeometry
+            : null
+    );
+    if (position) {
+        const normalized = normalizedPoint(position, width, height);
+        if (normalized) return normalized;
+    }
+
+    const rowPoints = rowPolylinePoints(row, width, height);
+    if (rowPoints) {
+        const fraction = row.seats.length <= 1
+            ? 0.5
+            : seatIndex / (row.seats.length - 1);
+        return interpolatePolyline(rowPoints, fraction);
+    }
+
+    const geometry = sector.geometry;
+    const radius = Number(seatGeometry.radius);
+    const angle = Number(seatGeometry.angle);
+    if (
+        Number.isFinite(Number(geometry?.cx)) &&
+        Number.isFinite(Number(geometry?.cy)) &&
+        Number.isFinite(Number(geometry?.width)) &&
+        Number.isFinite(Number(geometry?.height)) &&
+        Number.isFinite(radius) &&
+        Number.isFinite(angle)
+    ) {
+        const radialAngle = ((Number(geometry.rotation) || 0) - 90) * Math.PI / 180;
+        const radialOffset = (radius - 0.5) * Number(geometry.height);
+        const tangentOffset = angle * Number(geometry.width);
+        return {
+            x: Number(geometry.cx) +
+                Math.cos(radialAngle) * radialOffset -
+                Math.sin(radialAngle) * tangentOffset,
+            y: Number(geometry.cy) +
+                Math.sin(radialAngle) * radialOffset +
+                Math.cos(radialAngle) * tangentOffset,
+        };
+    }
+
+    return null;
+}
+
+
+function updateTicketQuantityControls(container = seatingMap) {
+    const quantity = container.querySelector("[data-ticket-quantity]");
+    if (!quantity) return;
+    quantity.textContent = String(ticketQuantity);
+
+    const decrease = container.querySelector("[data-quantity-decrease]");
+    const increase = container.querySelector("[data-quantity-increase]");
+    if (decrease) {
+        decrease.disabled = ticketQuantity <= Math.max(1, selectedSeats.size);
+    }
+    if (increase) {
+        increase.disabled = ticketQuantity >= MAX_SEATS_PER_ORDER;
+    }
+}
+
+
+function addSeatListFallback(container, sectors) {
+    if (sectors.length === 0) return;
+
+    const section = document.createElement("section");
+    section.className = "map-seat-fallback";
+    const title = document.createElement("h3");
+    title.textContent = "Lugares sem posição de mapa";
+    const description = document.createElement("p");
+    description.textContent =
+        "Estes lugares continuam disponíveis para selecção pela lista.";
+    section.append(title, description);
+
+    sectors.forEach(sector => {
+        const sectorHeading = document.createElement("h4");
+        sectorHeading.textContent =
+            `${sector.name} · ${getSectorPriceLabel(sector)}`;
+        section.appendChild(sectorHeading);
+        (sector.rows || []).forEach(row => {
+            const rowSection = document.createElement("div");
+            rowSection.className = "map-seat-fallback-row";
+            const rowLabel = document.createElement("strong");
+            rowLabel.textContent = `Fila ${row.row}`;
+            rowSection.appendChild(rowLabel);
+            (row.seats || []).forEach(seat => {
+                rowSection.appendChild(
+                    createSeatButton(seat, row.row, sector)
+                );
+            });
+            section.appendChild(rowSection);
+        });
+    });
+
+    container.appendChild(section);
+}
+
+
+function createSeatMapToolbar(includeZoom = false) {
+    const toolbar = document.createElement("div");
+    toolbar.className = "map-toolbar";
+    toolbar.innerHTML = `
+        <div class="ticket-quantity-control" role="group" aria-label="Quantidade de bilhetes">
+            <span>Bilhetes</span>
+            <button type="button" data-quantity-decrease aria-label="Diminuir quantidade">−</button>
+            <output data-ticket-quantity aria-live="polite">${ticketQuantity}</output>
+            <button type="button" data-quantity-increase aria-label="Aumentar quantidade">+</button>
+        </div>
+        <label class="price-filter">
+            <span>Preço máximo: <output data-price-output></output></span>
+            <input data-price-filter type="range" aria-label="Preço máximo dos lugares">
+        </label>
+        <button type="button" class="map-filter-reset" data-price-reset>Limpar preço</button>
+        <span class="map-state"><i class="map-state-dot free" aria-hidden="true"></i>Livre</span>
+        <span class="map-state"><i class="map-state-dot selected" aria-hidden="true"></i>Seleccionado</span>
+        <span class="map-state"><i class="map-state-dot sold" aria-hidden="true"></i>Vendido</span>
+        <span class="map-state"><i class="map-state-dot blocked" aria-hidden="true"></i>Bloqueado</span>`;
+
+    if (includeZoom) {
+        const zoom = document.createElement("span");
+        zoom.className = "map-zoom";
+        zoom.setAttribute("aria-label", "Controlo de zoom");
+        zoom.innerHTML = `
+            <button type="button" data-zoom="out" aria-label="Diminuir zoom">−</button>
+            <strong>${Math.round(arenaZoom * 100)}%</strong>
+            <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>`;
+        toolbar.appendChild(zoom);
+
+        const changeZoom = amount => {
+            const previousZoom = arenaZoom;
+            arenaZoom = Math.max(
+                0.8,
+                Math.min(6.5, Number((arenaZoom + amount).toFixed(1))),
+            );
+            if (focusedSectorId !== null && previousZoom > 0) {
+                arenaPan.x *= arenaZoom / previousZoom;
+                arenaPan.y *= arenaZoom / previousZoom;
+            }
+            renderSeatMap();
+        };
+        zoom.querySelector('[data-zoom="out"]').addEventListener(
+            "click",
+            () => changeZoom(-0.1),
+        );
+        zoom.querySelector('[data-zoom="in"]').addEventListener(
+            "click",
+            () => changeZoom(0.1),
+        );
+    }
+
+    const bounds = getMapPriceBounds();
+    const priceInput = toolbar.querySelector("[data-price-filter]");
+    const priceOutput = toolbar.querySelector("[data-price-output]");
+    const priceReset = toolbar.querySelector("[data-price-reset]");
+    if (priceFilterMaxCents !== null) {
+        if (priceFilterMaxCents >= bounds.max) {
+            priceFilterMaxCents = null;
+        } else {
+            priceFilterMaxCents = Math.max(bounds.min, priceFilterMaxCents);
+        }
+    }
+    const effectiveLimit = priceFilterMaxCents === null
+        ? bounds.max
+        : priceFilterMaxCents;
+    priceInput.min = String(bounds.min);
+    priceInput.max = String(bounds.max);
+    priceInput.step = "100";
+    priceInput.value = String(effectiveLimit);
+    priceInput.disabled = bounds.max <= bounds.min;
+    priceOutput.textContent = priceFilterMaxCents === null ||
+        effectiveLimit >= bounds.max
+        ? "Todos"
+        : formatPrice(effectiveLimit);
+    priceInput.setAttribute("aria-valuetext", priceOutput.textContent);
+    priceReset.disabled = priceFilterMaxCents === null ||
+        effectiveLimit >= bounds.max;
+    priceInput.addEventListener("input", () => {
+        priceOutput.textContent = formatPrice(Number(priceInput.value));
+        priceInput.setAttribute("aria-valuetext", priceOutput.textContent);
+    });
+    priceInput.addEventListener("change", () => {
+        const selectedLimit = Number(priceInput.value);
+        priceFilterMaxCents = selectedLimit >= bounds.max
+            ? null
+            : selectedLimit;
+        renderSeatMap();
+    });
+    priceReset.addEventListener("click", () => {
+        priceFilterMaxCents = null;
+        renderSeatMap();
+    });
+
+    toolbar.querySelector("[data-quantity-decrease]").addEventListener(
+        "click",
+        () => {
+            ticketQuantity = Math.max(
+                Math.max(1, selectedSeats.size),
+                ticketQuantity - 1,
+            );
+            updateTicketQuantityControls();
+            updateSelectionSummary();
+        },
+    );
+    toolbar.querySelector("[data-quantity-increase]").addEventListener(
+        "click",
+        () => {
+            ticketQuantity = Math.min(MAX_SEATS_PER_ORDER, ticketQuantity + 1);
+            updateTicketQuantityControls();
+            updateSelectionSummary();
+        },
+    );
+
+    return toolbar;
+}
+
+
+function renderVenueGeometryMap() {
+    const width = Number(currentVenue?.canvas_width) || 1200;
+    const height = Number(currentVenue?.canvas_height) || 900;
+    const focusedSector = currentSectors.find(
+        sector => String(sector.id) === String(focusedSectorId)
+    );
+    const showSeats = Boolean(focusedSector) || arenaZoom >= 1.2;
+    const arena = document.createElement("div");
+    arena.className = "basketball-arena geometry-map";
+    arena.setAttribute("aria-label", `Mapa de ${currentVenue?.name || "recinto"}`);
+
+    const toolbar = createSeatMapToolbar(true);
+    arena.appendChild(toolbar);
+    updateTicketQuantityControls(arena);
+
+    if (focusedSector) {
+        const backToArena = document.createElement("button");
+        backToArena.type = "button";
+        backToArena.className = "map-focus-back";
+        backToArena.textContent = "← Voltar à arena";
+        backToArena.addEventListener("click", () => {
+            focusedSectorId = null;
+            arenaZoom = 1;
+            arenaPan = { x: 0, y: 0 };
+            renderSeatMap();
+        });
+        arena.appendChild(backToArena);
+    }
+
+    const viewport = document.createElement("div");
+    viewport.className = "arena-viewport";
+    viewport.setAttribute("aria-label", "Planta navegável do recinto");
+    const canvasWidth = Math.min(760, seatingMap.clientWidth || 760);
+    viewport.style.height = `${Math.max(220, canvasWidth * height / width)}px`;
+
+    const canvas = document.createElement("div");
+    canvas.className = `arena-canvas ${focusedSector ? "has-focus" : "is-overview"}`;
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.transform = `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.classList.add("arena-seating-svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "group");
+    svg.setAttribute("aria-label", "Sectores e lugares do recinto");
+
+    (currentVenue.surfaces || []).forEach(surface => {
+        const pathData = geometryPath(surface.geometry, width, height);
+        if (!pathData) return;
+        const path = document.createElementNS(svg.namespaceURI, "path");
+        path.setAttribute("d", pathData);
+        path.classList.add("arena-svg-surface");
+        path.setAttribute("aria-label", surface.name);
+        svg.appendChild(path);
+    });
+
+    const courtGeometry = currentVenue.court_geometry || {};
+    if (
+        courtGeometry.shape === "basketball-court" ||
+        currentVenue.map_type === "basketball-arena"
+    ) {
+        const courtWidth = Number(courtGeometry.width) > 0
+            ? Number(courtGeometry.width)
+            : Math.min(width * 0.32, height * 0.62);
+        const courtHeight = Number(courtGeometry.height) > 0
+            ? Number(courtGeometry.height)
+            : courtWidth * 0.56;
+        const left = Number.isFinite(Number(courtGeometry.x))
+            ? Number(courtGeometry.x)
+            : (width - courtWidth) / 2;
+        const top = Number.isFinite(Number(courtGeometry.y))
+            ? Number(courtGeometry.y)
+            : (height - courtHeight) / 2;
+        const court = document.createElementNS(svg.namespaceURI, "g");
+        court.classList.add("arena-svg-court");
+        court.setAttribute("role", "img");
+        court.setAttribute("aria-label", "Campo de basquetebol");
+
+        const floor = document.createElementNS(svg.namespaceURI, "rect");
+        floor.setAttribute("x", String(left));
+        floor.setAttribute("y", String(top));
+        floor.setAttribute("width", String(courtWidth));
+        floor.setAttribute("height", String(courtHeight));
+        floor.setAttribute("rx", String(courtHeight * 0.035));
+        floor.classList.add("arena-svg-court-floor");
+        court.appendChild(floor);
+
+        const marking = (tagName, attributes, className = "arena-svg-court-marking") => {
+            const element = document.createElementNS(svg.namespaceURI, tagName);
+            Object.entries(attributes).forEach(([name, value]) => {
+                element.setAttribute(name, String(value));
+            });
+            element.classList.add(className);
+            court.appendChild(element);
+        };
+        const keyWidth = courtWidth * 0.16;
+        const keyHeight = courtHeight * 0.52;
+        marking("line", {
+            x1: width / 2,
+            y1: top,
+            x2: width / 2,
+            y2: top + courtHeight,
+        });
+        marking("circle", {
+            cx: width / 2,
+            cy: top + courtHeight / 2,
+            r: courtHeight * 0.14,
+        });
+        [left, left + courtWidth - keyWidth].forEach(keyLeft => {
+            marking("rect", {
+                x: keyLeft,
+                y: top + (courtHeight - keyHeight) / 2,
+                width: keyWidth,
+                height: keyHeight,
+            }, "arena-svg-court-key");
+        });
+        [left + courtWidth * 0.11, left + courtWidth * 0.89].forEach(hoopX => {
+            marking("circle", {
+                cx: hoopX,
+                cy: top + courtHeight / 2,
+                r: courtHeight * 0.025,
+            }, "arena-svg-court-hoop");
+        });
+        svg.appendChild(court);
+    }
+
+    const unplacedSectors = [];
+    const sectorColors = {
+        lower: "#87a2e9",
+        middle: "#708cdb",
+        upper: "#5874c6",
+        vip: "#344d99",
+    };
+    currentSectors.forEach(sector => {
+        const sectorPath = geometryPath(sector.geometry, width, height);
+        const sectorCenter = geometryCenter(sector.geometry, width, height);
+        if (!sectorPath || !sectorCenter) {
+            unplacedSectors.push(sector);
+            return;
+        }
+
+        const group = document.createElementNS(svg.namespaceURI, "g");
+        group.classList.add("arena-svg-sector");
+        if (focusedSector && String(focusedSector.id) === String(sector.id)) {
+            group.classList.add("is-focused");
+        } else if (focusedSector) {
+            group.classList.add("is-dimmed");
+        }
+        if (!focusedSector) {
+            group.setAttribute("role", "button");
+            group.setAttribute("tabindex", "0");
+            group.setAttribute(
+                "aria-label",
+                `Abrir sector ${sector.name}. ${getSectorPriceLabel(sector)}`,
+            );
+        }
+
+        const path = document.createElementNS(svg.namespaceURI, "path");
+        path.setAttribute("d", sectorPath);
+        path.setAttribute(
+            "fill",
+            sectorColors[sector.tier] || "#718096",
+        );
+        path.classList.add("arena-svg-sector-shape");
+        group.appendChild(path);
+
+        const title = document.createElementNS(svg.namespaceURI, "title");
+        title.textContent = `${sector.name} · ${getSectorPriceLabel(sector)}`;
+        group.appendChild(title);
+
+        const label = document.createElementNS(svg.namespaceURI, "text");
+        label.setAttribute("x", String(sectorCenter.x));
+        label.setAttribute("y", String(sectorCenter.y));
+        label.setAttribute("text-anchor", "middle");
+        label.classList.add("arena-svg-sector-label");
+        label.textContent = sector.code || sector.name;
+        group.appendChild(label);
+
+        const isFocused = focusedSector &&
+            String(focusedSector.id) === String(sector.id);
+        const unplacedSeatIds = new Set();
+        if (showSeats && (!focusedSector || isFocused)) {
+            (sector.rows || []).forEach(row => {
+                const rowPoints = rowPolylinePoints(row, width, height);
+                if (rowPoints) {
+                    const rowPath = document.createElementNS(svg.namespaceURI, "path");
+                    rowPath.setAttribute("d", pointsPath(rowPoints, false));
+                    rowPath.classList.add("arena-svg-row");
+                    group.appendChild(rowPath);
+                }
+
+                (row.seats || []).forEach((seat, seatIndex) => {
+                    const position = seatGeometryPosition(
+                        seat,
+                        row,
+                        sector,
+                        seatIndex,
+                        width,
+                        height,
+                    );
+                    if (!position) {
+                        unplacedSeatIds.add(seat.id);
+                        return;
+                    }
+
+                    const selected = selectedSeats.has(seat.id);
+                    const filtered = isSeatFilteredOut(seat, sector);
+                    const interactive = (
+                        seat.status === "FREE" &&
+                        !filtered &&
+                        (selected || selectedSeats.size < ticketQuantity)
+                    ) || selected;
+                    const dot = document.createElementNS(svg.namespaceURI, "circle");
+                    dot.setAttribute("cx", String(position.x));
+                    dot.setAttribute("cy", String(position.y));
+                    dot.setAttribute(
+                        "r",
+                        String(Math.max(1.6, Math.min(8, 4 / arenaZoom))),
+                    );
+                    dot.classList.add(
+                        "arena-svg-seat",
+                        getSeatClass(seat.status, selected),
+                    );
+                    if (filtered) dot.classList.add("price-filtered");
+                    dot.setAttribute("role", "button");
+                    dot.setAttribute("tabindex", interactive ? "0" : "-1");
+                    dot.setAttribute("aria-disabled", String(!interactive));
+                    dot.setAttribute("aria-pressed", String(selected));
+                    const seatPrice = getSeatPrice(seat, sector);
+                    const seatLabel =
+                        `${sector.name}, fila ${row.row}, lugar ${seat.number}, ` +
+                        `${seat.status === "FREE" ? "livre" : seat.status.toLowerCase()}, ` +
+                        `${formatPrice(seatPrice)}`;
+                    dot.setAttribute("aria-label", seatLabel);
+                    dot.setAttribute("title", seatLabel);
+                    if (interactive) {
+                        dot.addEventListener("click", event => {
+                            event.stopPropagation();
+                            toggleSeat(seat, row.row, sector);
+                        });
+                        dot.addEventListener("keydown", event => {
+                            if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                toggleSeat(seat, row.row, sector);
+                            }
+                        });
+                    }
+                    group.appendChild(dot);
+                });
+            });
+        }
+
+        if (unplacedSeatIds.size > 0) {
+            const fallbackRows = (sector.rows || [])
+                .map(row => ({
+                    ...row,
+                    seats: (row.seats || []).filter(seat =>
+                        unplacedSeatIds.has(seat.id)
+                    ),
+                }))
+                .filter(row => row.seats.length > 0);
+            unplacedSectors.push({ ...sector, rows: fallbackRows });
+        }
+
+        const openSector = () => {
+            if (arenaWasDragged) {
+                arenaWasDragged = false;
+                return;
+            }
+            focusedSectorId = sector.id;
+            const bounds = geometryBounds(sector.geometry, width, height);
+            const mapScale = Math.min(canvasWidth / width, viewport.clientHeight / height);
+            if (bounds && bounds.right > bounds.left && bounds.bottom > bounds.top) {
+                const fitX = (canvasWidth * 0.68) /
+                    ((bounds.right - bounds.left) * mapScale);
+                const fitY = (viewport.clientHeight * 0.68) /
+                    ((bounds.bottom - bounds.top) * mapScale);
+                arenaZoom = Math.max(1.5, Math.min(6.5, fitX, fitY));
+                const centerX = (bounds.left + bounds.right) / 2;
+                const centerY = (bounds.top + bounds.bottom) / 2;
+                const targetX = centerX * mapScale;
+                const targetY = centerY * mapScale;
+                arenaPan = {
+                    x: -arenaZoom * (targetX - canvasWidth / 2),
+                    y: -arenaZoom * (targetY - viewport.clientHeight / 2),
+                };
+            } else {
+                arenaZoom = 2;
+            }
+            renderSeatMap();
+        };
+        if (!focusedSector) {
+            group.addEventListener("click", openSector);
+            group.addEventListener("keydown", event => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openSector();
+                }
+            });
+        }
+
+        svg.appendChild(group);
+    });
+
+    canvas.addEventListener("pointerdown", event => {
+        if (event.target.closest?.(".arena-svg-seat")) return;
+        if (event.button !== 0) return;
+        arenaWasDragged = false;
+        canvas._pointerDown = true;
+        canvas._dragStartX = event.clientX;
+        canvas._dragStartY = event.clientY;
+        canvas._dragOriginX = event.clientX;
+        canvas._dragOriginY = event.clientY;
+        canvas.classList.add("is-panning");
+    });
+    canvas.addEventListener("pointermove", event => {
+        if (!canvas._pointerDown || !(event.buttons & 1)) return;
+        if (
+            Math.abs(event.clientX - canvas._dragOriginX) > 4 ||
+            Math.abs(event.clientY - canvas._dragOriginY) > 4
+        ) {
+            arenaWasDragged = true;
+            if (!canvas.hasPointerCapture(event.pointerId)) {
+                canvas.setPointerCapture(event.pointerId);
+            }
+            arenaPan.x += event.clientX - canvas._dragStartX;
+            arenaPan.y += event.clientY - canvas._dragStartY;
+            canvas._dragStartX = event.clientX;
+            canvas._dragStartY = event.clientY;
+            canvas.style.transform =
+                `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
+        }
+    });
+    ["pointerup", "pointercancel"].forEach(eventName => {
+        canvas.addEventListener(eventName, event => {
+            canvas._pointerDown = false;
+            if (canvas.hasPointerCapture(event.pointerId)) {
+                canvas.releasePointerCapture(event.pointerId);
+            }
+            canvas.classList.remove("is-panning");
+        });
+    });
+    canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }, { passive: false });
+
+    canvas.appendChild(svg);
+    viewport.appendChild(canvas);
+    arena.appendChild(viewport);
+    addSeatListFallback(arena, [...new Set(unplacedSectors)]);
+
+    const hint = document.createElement("p");
+    hint.className = "map-hint";
+    hint.textContent = focusedSector
+        ? "Os lugares mostram fila, número, estado e preço."
+        : "Selecciona um sector para ver os lugares. Arrasta para navegar e usa os controlos para aproximar.";
+    arena.appendChild(hint);
+
+    seatingMap.appendChild(arena);
+}
+
+
 function createSeatButton(seat, row, sector, compact = false) {
     const button = document.createElement("button");
     const isSelected = selectedSeats.has(seat.id);
     const isAvailable = seat.status === "FREE";
+    const isFiltered = isSeatFilteredOut(seat, sector);
+    const exceedsQuantity = !isSelected && selectedSeats.size >= ticketQuantity;
     let statusLabel = "indisponível";
 
     if (isSelected) statusLabel = "seleccionado";
     else if (seat.status === "FREE") statusLabel = "livre";
     else if (seat.status === "SOLD") statusLabel = "vendido";
     else if (seat.status === "BLOCKED") statusLabel = "bloqueado";
+    if (isFiltered) statusLabel = "acima do preço máximo";
+    else if (exceedsQuantity && isAvailable) statusLabel = "aumenta a quantidade para seleccionar";
 
     button.type = "button";
     button.className = `${compact ? "arena-seat" : "seat-button"} ${getSeatClass(seat.status, isSelected)}`;
     button.textContent = compact ? "" : seat.number;
     button.dataset.status = isSelected ? "selected" : seat.status.toLowerCase();
-    button.setAttribute("aria-label", `Sector ${sector.name}, fila ${row}, assento ${seat.number}: ${statusLabel}`);
+    const seatLabel =
+        `Sector ${sector.name}, fila ${row}, assento ${seat.number}: ` +
+        `${statusLabel}, ${formatPrice(getSeatPrice(seat, sector))}`;
+    button.setAttribute("aria-label", seatLabel);
     button.setAttribute("aria-pressed", String(isSelected));
-    button.title = `Sector ${sector.name}, fila ${row}, assento ${seat.number}: ${statusLabel}`;
-    button.disabled = !isAvailable && !isSelected;
+    button.title = seatLabel;
+    button.disabled = (!isAvailable && !isSelected) || isFiltered || exceedsQuantity;
 
-    if (isAvailable || isSelected) {
+    if (!button.disabled) {
         button.addEventListener("click", event => {
             event.stopPropagation();
             toggleSeat(seat, row, sector);
@@ -1517,13 +2548,20 @@ function toggleSeat(seat, row, sector) {
         return;
     }
 
+    if (isSeatFilteredOut(seat, sector)) {
+        return;
+    }
+
     if (selectedSeats.has(seat.id)) {
 
         selectedSeats.delete(seat.id);
 
     } else {
-        if (selectedSeats.size >= MAX_SEATS_PER_ORDER) {
-            showMessage(`Podes seleccionar até ${MAX_SEATS_PER_ORDER} lugares por encomenda.`, "warning");
+        if (selectedSeats.size >= ticketQuantity) {
+            showMessage(
+                `Aumenta a quantidade de bilhetes antes de seleccionar mais lugares.`,
+                "warning",
+            );
             return;
         }
 
@@ -1534,7 +2572,7 @@ function toggleSeat(seat, row, sector) {
             row,
             sectorId: sector.id,
             sectorName: sector.name,
-            priceCents: sector.price_cents
+            priceCents: getSeatPrice(seat, sector),
         });
     }
 
@@ -1570,7 +2608,7 @@ function updateSelectionSummary() {
         const heading = document.createElement("div");
         heading.className = "selection-total";
         const count = document.createElement("span");
-        count.textContent = `${seats.length} de ${MAX_SEATS_PER_ORDER} lugares seleccionados`;
+        count.textContent = `${seats.length} de ${ticketQuantity} bilhetes seleccionados`;
         const totalLabel = document.createElement("strong");
         totalLabel.textContent = formatPrice(total);
         heading.append(count, totalLabel);
@@ -1590,7 +2628,9 @@ function updateSelectionSummary() {
     }
 
     bookingButton.disabled =
-        seats.length === 0 || seats.length > MAX_SEATS_PER_ORDER || !currentEvent;
+        seats.length !== ticketQuantity ||
+        seats.length > MAX_SEATS_PER_ORDER ||
+        !currentEvent;
 }
 
 
