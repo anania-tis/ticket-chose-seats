@@ -984,6 +984,47 @@ body > main > section,
 #template-preview {
     border-color: #e0e8f2;
     background: radial-gradient(ellipse at center, #fff 0%, #edf3fa 78%);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+#template-preview.is-panning { cursor: grabbing; }
+
+#template-preview svg {
+    will-change: transform;
+    transform-origin: center center;
+    transition: transform .12s ease-out;
+}
+
+#template-preview.is-panning svg { transition: none; }
+
+.template-preview-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0 0 10px;
+}
+
+.template-preview-controls button {
+    min-height: 32px;
+    margin: 0;
+    padding: 6px 11px;
+}
+
+.template-preview-controls output {
+    min-width: 48px;
+    color: var(--admin-primary);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.template-preview-hint {
+    margin: 7px 0 0;
+    color: var(--admin-muted);
+    font-size: 11px;
 }
 
 #template-preview-summary {

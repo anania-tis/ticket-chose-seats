@@ -245,7 +245,8 @@ select {
     margin: 0 auto;
     transform: scale(var(--arena-scale, 1));
     transform-origin: center center;
-    transition: transform .2s ease;
+    will-change: transform;
+    transition: transform .12s ease-out;
 }
 
 .arena-viewport {
@@ -255,11 +256,13 @@ select {
     overflow: hidden;
     border-radius: 14px;
     cursor: grab;
+    touch-action: none;
 }
 
 .arena-viewport:active,
 .arena-canvas.is-panning,
 .arena-canvas.is-panning .arena-sector { cursor: grabbing; }
+.arena-canvas.is-panning { transition: none; }
 
 .arena-canvas::before {
     content: "";

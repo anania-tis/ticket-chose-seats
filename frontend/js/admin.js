@@ -59,6 +59,10 @@ let versionedTemplateActionInProgress = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
 let sectorLoadSequence = 0;
+let templatePreviewZoom = 1;
+let templatePreviewPan = { x: 0, y: 0 };
+let templatePreviewRenderFrame = 0;
+let templatePreviewTransformFrame = 0;
 
 const MAX_RECONNECT_DELAY = 30000;
 
@@ -217,7 +221,180 @@ function updateTemplateCapacitySummary() {
     const seats = document.createElement("span");
     seats.textContent = `${capacity.toLocaleString("pt-PT")} lugares no total`;
     templateCapacitySummary.append(count, separator, seats);
-    renderTemplatePreview();
+    scheduleTemplatePreview();
+}
+
+
+function scheduleTemplatePreview() {
+    if (templatePreviewRenderFrame) return;
+    templatePreviewRenderFrame = requestAnimationFrame(() => {
+        templatePreviewRenderFrame = 0;
+        renderTemplatePreview();
+    });
+}
+
+
+function scheduleTemplatePreviewTransform() {
+    if (templatePreviewTransformFrame) return;
+    templatePreviewTransformFrame = requestAnimationFrame(() => {
+        templatePreviewTransformFrame = 0;
+        const preview = document.getElementById("template-preview");
+        const svg = preview?.querySelector("svg");
+        if (!svg) return;
+        svg.style.transform =
+            `translate3d(${templatePreviewPan.x}px, ${templatePreviewPan.y}px, 0) scale(${templatePreviewZoom})`;
+        document.getElementById("template-preview-zoom").textContent =
+            `${Math.round(templatePreviewZoom * 100)}%`;
+    });
+}
+
+
+function initializeTemplatePreviewNavigation() {
+    const preview = document.getElementById("template-preview");
+    if (!preview) return;
+
+    const pointers = new Map();
+    let dragStart = null;
+    let pinchStart = null;
+    const getPoint = event => {
+        const bounds = preview.getBoundingClientRect();
+        return {
+            x: event.clientX - bounds.left,
+            y: event.clientY - bounds.top,
+        };
+    };
+    const changeZoom = (amount, focalPoint = null) => {
+        const nextZoom = Math.max(
+            0.75,
+            Math.min(4, Number((templatePreviewZoom + amount).toFixed(3))),
+        );
+        if (nextZoom === templatePreviewZoom) return;
+
+        const zoomRatio = nextZoom / templatePreviewZoom;
+        const focusX = focalPoint?.x ?? preview.clientWidth / 2;
+        const focusY = focalPoint?.y ?? preview.clientHeight / 2;
+        templatePreviewPan.x = (focusX - preview.clientWidth / 2) -
+            zoomRatio * (focusX - preview.clientWidth / 2 - templatePreviewPan.x);
+        templatePreviewPan.y = (focusY - preview.clientHeight / 2) -
+            zoomRatio * (focusY - preview.clientHeight / 2 - templatePreviewPan.y);
+        templatePreviewZoom = nextZoom;
+        scheduleTemplatePreviewTransform();
+    };
+    const resetView = () => {
+        templatePreviewZoom = 1;
+        templatePreviewPan = { x: 0, y: 0 };
+        scheduleTemplatePreviewTransform();
+    };
+    const startPinch = () => {
+        const [first, second] = [...pointers.values()];
+        const dx = second.x - first.x;
+        const dy = second.y - first.y;
+        pinchStart = {
+            distance: Math.max(1, Math.hypot(dx, dy)),
+            midpoint: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+            zoom: templatePreviewZoom,
+            pan: { ...templatePreviewPan },
+        };
+        dragStart = null;
+        preview.classList.add("is-panning");
+    };
+
+    document.querySelectorAll("[data-template-preview-zoom]").forEach(button => {
+        button.addEventListener("click", () => {
+            changeZoom(Number(button.dataset.templatePreviewZoom));
+        });
+    });
+    document.querySelector("[data-template-preview-reset]")?.addEventListener(
+        "click",
+        resetView,
+    );
+
+    preview.addEventListener("wheel", event => {
+        event.preventDefault();
+        const wheelUnit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+            ? 16
+            : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+                ? preview.clientHeight
+                : 1;
+        changeZoom(-event.deltaY * wheelUnit * 0.0012, getPoint(event));
+    }, { passive: false });
+    preview.addEventListener("pointerdown", event => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        pointers.set(event.pointerId, getPoint(event));
+        preview.setPointerCapture(event.pointerId);
+        if (pointers.size === 1) {
+            const point = pointers.get(event.pointerId);
+            dragStart = { pointerId: event.pointerId, ...point, moved: false };
+        } else if (pointers.size === 2) {
+            startPinch();
+        }
+    });
+    preview.addEventListener("pointermove", event => {
+        if (!pointers.has(event.pointerId)) return;
+        const point = getPoint(event);
+        pointers.set(event.pointerId, point);
+
+        if (pointers.size >= 2 && pinchStart) {
+            const [first, second] = [...pointers.values()];
+            const dx = second.x - first.x;
+            const dy = second.y - first.y;
+            const midpoint = {
+                x: (first.x + second.x) / 2,
+                y: (first.y + second.y) / 2,
+            };
+            const nextZoom = Math.max(
+                0.75,
+                Math.min(
+                    4,
+                    pinchStart.zoom *
+                        Math.hypot(dx, dy) / pinchStart.distance,
+                ),
+            );
+            const zoomRatio = nextZoom / pinchStart.zoom;
+            templatePreviewPan = {
+                x: (pinchStart.midpoint.x - preview.clientWidth / 2) -
+                    zoomRatio *
+                        (pinchStart.midpoint.x - preview.clientWidth / 2 - pinchStart.pan.x) +
+                    midpoint.x - pinchStart.midpoint.x,
+                y: (pinchStart.midpoint.y - preview.clientHeight / 2) -
+                    zoomRatio *
+                        (pinchStart.midpoint.y - preview.clientHeight / 2 - pinchStart.pan.y) +
+                    midpoint.y - pinchStart.midpoint.y,
+            };
+            templatePreviewZoom = nextZoom;
+            scheduleTemplatePreviewTransform();
+            return;
+        }
+
+        if (!dragStart || dragStart.pointerId !== event.pointerId) return;
+        const deltaX = point.x - dragStart.x;
+        const deltaY = point.y - dragStart.y;
+        if (!dragStart.moved && Math.hypot(deltaX, deltaY) <= 4) return;
+        dragStart.moved = true;
+        templatePreviewPan.x += deltaX;
+        templatePreviewPan.y += deltaY;
+        dragStart.x = point.x;
+        dragStart.y = point.y;
+        preview.classList.add("is-panning");
+        scheduleTemplatePreviewTransform();
+    });
+    ["pointerup", "pointercancel"].forEach(eventName => {
+        preview.addEventListener(eventName, event => {
+            if (!pointers.has(event.pointerId)) return;
+            pointers.delete(event.pointerId);
+            if (preview.hasPointerCapture(event.pointerId)) {
+                preview.releasePointerCapture(event.pointerId);
+            }
+            pinchStart = null;
+            if (pointers.size === 1) {
+                const [pointerId, point] = [...pointers.entries()][0];
+                dragStart = { pointerId, ...point, moved: false };
+            } else {
+                dragStart = null;
+            }
+            if (pointers.size === 0) preview.classList.remove("is-panning");
+        });
+    });
 }
 
 
@@ -231,6 +408,8 @@ function renderTemplatePreview() {
     svg.setAttribute("viewBox", "0 0 1200 900");
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", "Representação esquemática dos sectores; não é o mapa funcional do evento");
+    svg.style.transform =
+        `translate3d(${templatePreviewPan.x}px, ${templatePreviewPan.y}px, 0) scale(${templatePreviewZoom})`;
     const groupConfigs = [...templateSectorGroups.querySelectorAll(".template-sector-group")].map(group => {
         const value = field => group.querySelector(`[data-template-field="${field}"]`).value;
         return {
@@ -350,6 +529,8 @@ function renderTemplatePreview() {
         addSvg(svg, "rect", { x: 748, y: 385, width: 62, height: 130, fill: "none", stroke: "#ffffff", "stroke-width": 4 });
     }
     preview.replaceChildren(svg);
+    document.getElementById("template-preview-zoom").textContent =
+        `${Math.round(templatePreviewZoom * 100)}%`;
     const mapTypeLabels = {
         "basketball-arena": "Arena de basquetebol",
         "stadium-bowl": "Estádio",
@@ -1490,9 +1671,9 @@ document.getElementById("template-category").addEventListener("change", event =>
             : event.target.value === "conference"
                 ? "conference-hall"
             : "arena-bowl";
-    renderTemplatePreview();
+    scheduleTemplatePreview();
 });
-document.getElementById("template-map-type").addEventListener("change", renderTemplatePreview);
+document.getElementById("template-map-type").addEventListener("change", scheduleTemplatePreview);
 document.getElementById("open-template-manager").addEventListener("click", () => {
     document.getElementById("template-management").scrollIntoView({ behavior: "smooth", block: "start" });
     templateNameInput.focus();
@@ -1557,6 +1738,7 @@ templateForm.addEventListener("submit", async event => {
     }
 });
 
+initializeTemplatePreviewNavigation();
 resetTemplateBuilder();
 
 

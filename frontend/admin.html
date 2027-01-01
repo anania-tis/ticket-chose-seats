@@ -161,7 +161,14 @@
                         </div>
                         <span class="preview-tag">Ilustrativa</span>
                     </div>
+                    <div class="template-preview-controls" role="group" aria-label="Controlos de navegação da pré-visualização">
+                        <button type="button" data-template-preview-zoom="-0.25" aria-label="Diminuir zoom">−</button>
+                        <output id="template-preview-zoom" aria-live="off">100%</output>
+                        <button type="button" data-template-preview-zoom="0.25" aria-label="Aumentar zoom">+</button>
+                        <button type="button" data-template-preview-reset>Repor vista</button>
+                    </div>
                     <div id="template-preview" aria-label="Ilustração esquemática do recinto"></div>
+                    <p class="template-preview-hint">Arrasta para mover; usa a roda do rato, os controlos ou o gesto de pinça para aproximar.</p>
                     <p id="template-preview-summary" aria-live="polite">Adiciona sectores para ver uma distribuição de referência.</p>
                     <p class="template-preview-note">Esta ilustração não substitui o mapa funcional do recinto. O mapa público usa a configuração real de sectores e lugares do evento.</p>
                 </aside>

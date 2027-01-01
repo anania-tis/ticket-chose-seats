@@ -143,7 +143,7 @@ Cada requisito tem um código (RF-xx) para ser referido em tarefas, commits e pu
 | Código | Descrição |
 |---|---|
 | RNF-01 | **Consistência**: é impossível vender o mesmo assento duas vezes, mesmo com cliques simultâneos (ver secção 13). |
-| RNF-02 | **Responsivo**: o mapa deve funcionar em telemóvel (≥ 360 px), com scroll/zoom se necessário. |
+| RNF-02 | **Responsivo**: o mapa funciona em telemóvel (≥ 360 px), com zoom nos controlos, roda do rato, gesto de pinça e arrasto para navegar; a pré-visualização administrativa também oferece esses controlos e repõe a vista. |
 | RNF-03 | **Desempenho**: o mapa de um evento com até 5 000 assentos deve carregar em menos de 2 s. |
 | RNF-04 | **Acessibilidade**: assentos são `<button>` com `aria-label` (ex.: "Sector A, fila B, assento 3, livre, 5 000 Kz"); o estado não pode depender só da cor. |
 | RNF-05 | **Segurança**: validar todos os dados no backend; nunca confiar no preço enviado pelo frontend; rotas de admin protegidas. |

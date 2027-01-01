@@ -2002,7 +2002,11 @@ function addSeatListFallback(container, sectors) {
 }
 
 
-function createSeatMapToolbar(includeZoom = false) {
+function createSeatMapToolbar(
+    includeZoom = false,
+    onZoomChange = null,
+    onResetView = null,
+) {
     const toolbar = document.createElement("div");
     toolbar.className = "map-toolbar";
     toolbar.innerHTML = `
@@ -2029,10 +2033,15 @@ function createSeatMapToolbar(includeZoom = false) {
         zoom.innerHTML = `
             <button type="button" data-zoom="out" aria-label="Diminuir zoom">−</button>
             <strong>${Math.round(arenaZoom * 100)}%</strong>
-            <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>`;
+            <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>
+            ${onResetView ? '<button type="button" data-zoom-reset aria-label="Repor vista geral">↺</button>' : ""}`;
         toolbar.appendChild(zoom);
 
         const changeZoom = amount => {
+            if (onZoomChange) {
+                onZoomChange(amount);
+                return;
+            }
             const previousZoom = arenaZoom;
             arenaZoom = Math.max(
                 0.8,
@@ -2051,6 +2060,10 @@ function createSeatMapToolbar(includeZoom = false) {
         zoom.querySelector('[data-zoom="in"]').addEventListener(
             "click",
             () => changeZoom(0.1),
+        );
+        zoom.querySelector("[data-zoom-reset]")?.addEventListener(
+            "click",
+            onResetView,
         );
     }
 
@@ -2131,7 +2144,76 @@ function renderVenueGeometryMap() {
     arena.className = "basketball-arena geometry-map";
     arena.setAttribute("aria-label", `Mapa de ${currentVenue?.name || "recinto"}`);
 
-    const toolbar = createSeatMapToolbar(true);
+    const viewport = document.createElement("div");
+    viewport.className = "arena-viewport";
+    viewport.setAttribute("aria-label", "Planta navegável do recinto");
+    const canvasWidth = Math.min(760, seatingMap.clientWidth || 760);
+    viewport.style.height = `${Math.max(220, canvasWidth * height / width)}px`;
+
+    const canvas = document.createElement("div");
+    canvas.className = `arena-canvas ${focusedSector ? "has-focus" : "is-overview"}`;
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.transform = `translate3d(${arenaPan.x}px, ${arenaPan.y}px, 0) scale(${arenaZoom})`;
+
+    let transformFrame = 0;
+    const queueTransform = () => {
+        if (transformFrame) return;
+        transformFrame = requestAnimationFrame(() => {
+            transformFrame = 0;
+            canvas.style.transform =
+                `translate3d(${arenaPan.x}px, ${arenaPan.y}px, 0) scale(${arenaZoom})`;
+        });
+    };
+    const touchPointers = new Map();
+    let pinchStart = null;
+    let pinchSeatVisibilityStart = null;
+    const getViewportPoint = event => {
+        const bounds = viewport.getBoundingClientRect();
+        return {
+            x: event.clientX - bounds.left,
+            y: event.clientY - bounds.top,
+            clientX: event.clientX,
+            clientY: event.clientY,
+        };
+    };
+    const changeZoom = (amount, focalPoint = null) => {
+        const previousZoom = arenaZoom;
+        const nextZoom = Math.max(
+            0.8,
+            Math.min(6.5, Number((previousZoom + amount).toFixed(3))),
+        );
+        if (nextZoom === previousZoom) return;
+
+        const zoomRatio = nextZoom / previousZoom;
+        const focusX = focalPoint?.x ?? canvas.clientWidth / 2;
+        const focusY = focalPoint?.y ?? canvas.clientHeight / 2;
+        arenaPan.x = (focusX - canvas.clientWidth / 2) -
+            zoomRatio * (focusX - canvas.clientWidth / 2 - arenaPan.x);
+        arenaPan.y = (focusY - canvas.clientHeight / 2) -
+            zoomRatio * (focusY - canvas.clientHeight / 2 - arenaPan.y);
+        arenaZoom = nextZoom;
+
+        if (!focusedSector && (previousZoom < 1.2) !== (nextZoom < 1.2)) {
+            if (transformFrame) {
+                cancelAnimationFrame(transformFrame);
+                transformFrame = 0;
+            }
+            renderSeatMap();
+            return;
+        }
+
+        const zoomLabel = seatingMap.querySelector(".map-zoom strong");
+        if (zoomLabel) zoomLabel.textContent = `${Math.round(arenaZoom * 100)}%`;
+        queueTransform();
+    };
+
+    const toolbar = createSeatMapToolbar(true, changeZoom, () => {
+        focusedSectorId = null;
+        arenaZoom = 1;
+        arenaPan = { x: 0, y: 0 };
+        renderSeatMap();
+    });
     arena.appendChild(toolbar);
     updateTicketQuantityControls(arena);
 
@@ -2149,17 +2231,6 @@ function renderVenueGeometryMap() {
         arena.appendChild(backToArena);
     }
 
-    const viewport = document.createElement("div");
-    viewport.className = "arena-viewport";
-    viewport.setAttribute("aria-label", "Planta navegável do recinto");
-    const canvasWidth = Math.min(760, seatingMap.clientWidth || 760);
-    viewport.style.height = `${Math.max(220, canvasWidth * height / width)}px`;
-
-    const canvas = document.createElement("div");
-    canvas.className = `arena-canvas ${focusedSector ? "has-focus" : "is-overview"}`;
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.transform = `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.classList.add("arena-seating-svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
@@ -2426,6 +2497,42 @@ function renderVenueGeometryMap() {
 
     canvas.addEventListener("pointerdown", event => {
         if (event.target.closest?.(".arena-svg-seat")) return;
+        if (event.pointerType === "touch") {
+            const point = getViewportPoint(event);
+            touchPointers.set(event.pointerId, point);
+            canvas.setPointerCapture(event.pointerId);
+            if (touchPointers.size === 1) {
+                arenaWasDragged = false;
+                canvas._pointerDown = true;
+                canvas._dragStartX = event.clientX;
+                canvas._dragStartY = event.clientY;
+                canvas._dragOriginX = event.clientX;
+                canvas._dragOriginY = event.clientY;
+                canvas.classList.add("is-panning");
+            } else if (touchPointers.size === 2) {
+                const [first, second] = [...touchPointers.values()];
+                const dx = second.x - first.x;
+                const dy = second.y - first.y;
+                pinchStart = {
+                    distance: Math.max(1, Math.hypot(dx, dy)),
+                    midpoint: {
+                        x: (first.x + second.x) / 2,
+                        y: (first.y + second.y) / 2,
+                    },
+                    zoom: arenaZoom,
+                    pan: { ...arenaPan },
+                };
+                pinchSeatVisibilityStart = Boolean(focusedSector) || arenaZoom >= 1.2;
+                canvas._pointerDown = false;
+                arenaWasDragged = true;
+                touchPointers.forEach((_point, pointerId) => {
+                    if (!canvas.hasPointerCapture(pointerId)) {
+                        canvas.setPointerCapture(pointerId);
+                    }
+                });
+            }
+            return;
+        }
         if (event.button !== 0) return;
         arenaWasDragged = false;
         canvas._pointerDown = true;
@@ -2436,7 +2543,50 @@ function renderVenueGeometryMap() {
         canvas.classList.add("is-panning");
     });
     canvas.addEventListener("pointermove", event => {
-        if (!canvas._pointerDown || !(event.buttons & 1)) return;
+        if (
+            event.pointerType === "touch" &&
+            touchPointers.has(event.pointerId)
+        ) {
+            const point = getViewportPoint(event);
+            touchPointers.set(event.pointerId, point);
+            if (touchPointers.size >= 2 && pinchStart) {
+                const [first, second] = [...touchPointers.values()];
+                const dx = second.x - first.x;
+                const dy = second.y - first.y;
+                const midpoint = {
+                    x: (first.x + second.x) / 2,
+                    y: (first.y + second.y) / 2,
+                };
+                const nextZoom = Math.max(
+                    0.8,
+                    Math.min(
+                        6.5,
+                        pinchStart.zoom *
+                            Math.hypot(dx, dy) / pinchStart.distance,
+                    ),
+                );
+                const zoomRatio = nextZoom / pinchStart.zoom;
+                arenaPan = {
+                    x: (pinchStart.midpoint.x - canvas.clientWidth / 2) -
+                        zoomRatio *
+                            (pinchStart.midpoint.x - canvas.clientWidth / 2 - pinchStart.pan.x) +
+                        midpoint.x - pinchStart.midpoint.x,
+                    y: (pinchStart.midpoint.y - canvas.clientHeight / 2) -
+                        zoomRatio *
+                            (pinchStart.midpoint.y - canvas.clientHeight / 2 - pinchStart.pan.y) +
+                        midpoint.y - pinchStart.midpoint.y,
+                };
+                arenaZoom = nextZoom;
+                const zoomLabel = seatingMap.querySelector(".map-zoom strong");
+                if (zoomLabel) zoomLabel.textContent = `${Math.round(arenaZoom * 100)}%`;
+                queueTransform();
+                return;
+            }
+        }
+        if (
+            !canvas._pointerDown ||
+            (event.pointerType !== "touch" && !(event.buttons & 1))
+        ) return;
         if (
             Math.abs(event.clientX - canvas._dragOriginX) > 4 ||
             Math.abs(event.clientY - canvas._dragOriginY) > 4
@@ -2449,22 +2599,75 @@ function renderVenueGeometryMap() {
             arenaPan.y += event.clientY - canvas._dragStartY;
             canvas._dragStartX = event.clientX;
             canvas._dragStartY = event.clientY;
-            canvas.style.transform =
-                `translate(${arenaPan.x}px, ${arenaPan.y}px) scale(${arenaZoom})`;
+            queueTransform();
         }
     });
     ["pointerup", "pointercancel"].forEach(eventName => {
         canvas.addEventListener(eventName, event => {
+            if (
+                event.pointerType === "touch" &&
+                touchPointers.has(event.pointerId)
+            ) {
+                touchPointers.delete(event.pointerId);
+                if (canvas.hasPointerCapture(event.pointerId)) {
+                    canvas.releasePointerCapture(event.pointerId);
+                }
+                pinchStart = null;
+                if (touchPointers.size === 1) {
+                    const point = [...touchPointers.values()][0];
+                    canvas._pointerDown = true;
+                    canvas._dragStartX = point.clientX;
+                    canvas._dragStartY = point.clientY;
+                    canvas._dragOriginX = point.clientX;
+                    canvas._dragOriginY = point.clientY;
+                } else {
+                    canvas._pointerDown = false;
+                    canvas.classList.remove("is-panning");
+                    if (touchPointers.size === 0) {
+                        const shouldRenderSeats =
+                            pinchSeatVisibilityStart !== null &&
+                            pinchSeatVisibilityStart !==
+                                (Boolean(focusedSector) || arenaZoom >= 1.2);
+                        pinchSeatVisibilityStart = null;
+                        setTimeout(() => {
+                            arenaWasDragged = false;
+                        }, 0);
+                        if (shouldRenderSeats) {
+                            if (transformFrame) {
+                                cancelAnimationFrame(transformFrame);
+                                transformFrame = 0;
+                            }
+                            renderSeatMap();
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
             canvas._pointerDown = false;
             if (canvas.hasPointerCapture(event.pointerId)) {
                 canvas.releasePointerCapture(event.pointerId);
             }
             canvas.classList.remove("is-panning");
+            if (arenaWasDragged) {
+                setTimeout(() => {
+                    arenaWasDragged = false;
+                }, 0);
+            }
         });
     });
     canvas.addEventListener("wheel", event => {
         event.preventDefault();
-        changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+        const wheelUnit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+            ? 16
+            : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+                ? viewport.clientHeight
+                : 1;
+        const bounds = viewport.getBoundingClientRect();
+        changeZoom(-event.deltaY * wheelUnit * 0.0012, {
+            x: event.clientX - bounds.left,
+            y: event.clientY - bounds.top,
+        });
     }, { passive: false });
 
     canvas.appendChild(svg);
@@ -2476,7 +2679,7 @@ function renderVenueGeometryMap() {
     hint.className = "map-hint";
     hint.textContent = focusedSector
         ? "Os lugares mostram fila, número, estado e preço."
-        : "Selecciona um sector para ver os lugares. Arrasta para navegar e usa os controlos para aproximar.";
+        : "Selecciona um sector para ver os lugares. Arrasta ou usa dois dedos para navegar; aproxima com a roda ou os controlos.";
     arena.appendChild(hint);
 
     seatingMap.appendChild(arena);
